@@ -11,11 +11,11 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\ComponentAttributeBag;
 use InvalidArgumentException;
-use Malevich\Catalog\Catalog;
 use Malevich\Console\Commands\AddCommand;
 use Malevich\Console\Commands\InstallCommand;
 use Malevich\Console\Commands\LintCommand;
 use Malevich\Console\Commands\MakeCommand;
+use Malevich\Playground\Playground;
 use Malevich\Support\ComponentTagCompiler;
 use Malevich\Support\HtmlTagCompiler;
 use Malevich\Support\ScopedProps;
@@ -54,7 +54,7 @@ class MalevichServiceProvider extends ServiceProvider
             ], 'malevich:components');
 
             $this->publishes([
-                __DIR__.'/../resources/kit/theme.css' => resource_path('css/malevich-theme.css'),
+                __DIR__.'/../resources/kit/theme.css' => resource_path('css/vendor/malevich.css'),
             ], 'malevich:theme');
 
             $this->commands([AddCommand::class, InstallCommand::class, LintCommand::class, MakeCommand::class]);
@@ -67,9 +67,12 @@ class MalevichServiceProvider extends ServiceProvider
         $this->registerAttributeBagMacros();
         $this->registerComponentPath();
 
-        if (Catalog::enabled() && ! App::routesAreCached()) {
-            Catalog::routes();
-        }
+        // After every provider has booted, so Malevich::playground() in the app's provider counts.
+        $this->app->booted(function () {
+            if (Playground::enabled() && ! App::routesAreCached()) {
+                Playground::routes();
+            }
+        });
     }
 
     protected function registerBladeDirectives(): void

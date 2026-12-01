@@ -4,29 +4,89 @@ declare(strict_types=1);
 
 namespace Malevich\Console\Commands;
 
-use Closure;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Console\PromptsForMissingInput;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 use Malevich\Malevich;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
-use function Laravel\Prompts\select;
+use function Laravel\Prompts\multiselect;
 
 #[AsCommand(name: 'malevich:add')]
-class AddCommand extends Command implements PromptsForMissingInput
+class AddCommand extends Command
 {
     protected $signature = 'malevich:add
-        {name : Kit component name, e.g. "button"}
-        {--force : Overwrite the component if it already exists}';
+        {name?* : Kit component names, e.g. "button"; omit to pick from a list}
+        {--force : Overwrite components that already exist}';
 
-    protected $description = 'Copy a ready-made kit component into your project';
+    protected $description = 'Copy ready-made kit components into your project';
+
+    /**
+     * Kit components that render other kit components, added along with them.
+     *
+     * @var array<string, list<string>>
+     */
+    private const DEPENDENCIES = [
+        'input' => ['field'],
+    ];
 
     public function handle(Filesystem $files): int
     {
-        $name = Str::replaceEnd('.blade.php', '', str_replace('\\', '/', (string) $this->argument('name')));
+        $names = array_values(array_unique((array) $this->argument('name')));
+
+        if ($names === []) {
+            if (! $this->input->isInteractive()) {
+                $this->components->error('Specify at least one component name.');
+
+                return self::FAILURE;
+            }
+
+            $names = multiselect(
+                label: 'Which kit components do you want to add?',
+                options: self::available($files),
+                required: true,
+                hint: 'Space to select, Enter to confirm.',
+            );
+        }
+
+        $names = array_map('strval', array_values($names));
+
+        $status = self::SUCCESS;
+
+        foreach ($names as $name) {
+            if ($this->add($files, $name) !== self::SUCCESS) {
+                $status = self::FAILURE;
+            }
+        }
+
+        // Added after the requested components, and only when missing: a customized copy is never replaced.
+        foreach (self::dependencies($names) as $dependency) {
+            if ($files->exists(self::destination($dependency))) {
+                continue;
+            }
+
+            $this->components->info("[{$dependency}] is required by the components above.");
+
+            if ($this->add($files, $dependency) !== self::SUCCESS) {
+                $status = self::FAILURE;
+            }
+        }
+
+        // Kit components use the theme tokens; without them Tailwind skips their colors.
+        if (! $files->exists(resource_path('css/vendor/malevich.css'))) {
+            $this->newLine();
+            $this->line('  <fg=gray>Next:</> publish the theme tokens the kit uses and import them after Tailwind:');
+            $this->line('  <info>php artisan vendor:publish --tag=malevich:theme</info>');
+            $this->line("  <info>@import './vendor/malevich.css';</info> <fg=gray>in resources/css/app.css</>");
+        }
+
+        return $status;
+    }
+
+    private function add(Filesystem $files, string $name): int
+    {
+        $name = Str::replaceEnd('.blade.php', '', str_replace('\\', '/', $name));
 
         if (str_contains($name, '..') || ! preg_match('#^[\w-]+(?:[/.][\w-]+)*$#D', $name)) {
             $this->components->error('Invalid component name.');
@@ -81,30 +141,39 @@ class AddCommand extends Command implements PromptsForMissingInput
         $this->components->twoColumnDetail('File', OutputFormatter::escape($path));
         $this->components->twoColumnDetail('Tag', OutputFormatter::escape('<'.Malevich::componentTag($name).'>'));
 
-        // Kit components use the theme tokens; without them Tailwind skips their colors.
-        if (! $files->exists(resource_path('css/malevich-theme.css'))) {
-            $this->newLine();
-            $this->line('  <fg=gray>Next:</> publish the theme tokens the kit uses and import them after Tailwind:');
-            $this->line('  <info>php artisan vendor:publish --tag=malevich:theme</info>');
-            $this->line("  <info>@import './malevich-theme.css';</info> <fg=gray>in resources/css/app.css</>");
-        }
-
         return self::SUCCESS;
     }
 
-    /**
-     * Without a name, pick one of the kit's components from a list.
-     *
-     * @return array<string, Closure(): string>
-     */
-    protected function promptForMissingArgumentsUsing(): array
+    private static function normalize(string $name): string
     {
-        return [
-            'name' => fn (): string => (string) select(
-                label: 'Which kit component do you want to add?',
-                options: self::available(new Filesystem),
-            ),
-        ];
+        return str_replace('.', '/', Str::replaceEnd('.blade.php', '', str_replace('\\', '/', $name)));
+    }
+
+    /**
+     * Kit components the given ones need and that were not asked for themselves.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private static function dependencies(array $names): array
+    {
+        $requested = array_map(fn (string $name) => self::normalize($name), $names);
+        $needed = [];
+
+        foreach ($requested as $name) {
+            foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
+                if (! in_array($dependency, $requested, true)) {
+                    $needed[$dependency] = $dependency;
+                }
+            }
+        }
+
+        return array_values($needed);
+    }
+
+    private static function destination(string $name): string
+    {
+        return rtrim((string) config('malevich.components.path'), '/\\').'/'.$name.'.blade.php';
     }
 
     private static function kit(): string

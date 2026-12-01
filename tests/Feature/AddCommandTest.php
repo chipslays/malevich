@@ -84,13 +84,49 @@ it('does not replace a directory even when forced', function () {
     expect(is_dir($this->kitDestination.'/button.blade.php'))->toBeTrue();
 });
 
-it('asks which kit component to add when no name is given', function () {
+it('lets you pick several kit components when no name is given', function () {
     $this->artisan('malevich:add')
-        ->expectsChoice('Which kit component do you want to add?', 'button', ['button'])
+        ->expectsChoice('Which kit components do you want to add?', ['button', 'input'], ['button', 'field', 'input'])
         ->expectsOutputToContain('Kit component added.')
         ->assertSuccessful();
 
-    expect($this->kitDestination.'/button.blade.php')->toBeFile();
+    expect($this->kitDestination.'/button.blade.php')->toBeFile()
+        ->and($this->kitDestination.'/input.blade.php')->toBeFile();
+});
+
+it('adds several named kit components at once', function () {
+    $this->artisan('malevich:add', ['name' => ['button', 'input']])->assertSuccessful();
+
+    expect($this->kitDestination.'/button.blade.php')->toBeFile()
+        ->and($this->kitDestination.'/input.blade.php')->toBeFile();
+});
+
+it('adds the components a kit component needs', function () {
+    $this->artisan('malevich:add', ['name' => 'input'])
+        ->expectsOutputToContain('[field] is required')
+        ->assertSuccessful();
+
+    expect($this->kitDestination.'/input.blade.php')->toBeFile()
+        ->and($this->kitDestination.'/field.blade.php')->toBeFile();
+});
+
+it('keeps an existing dependency even when forced', function () {
+    $files = new Filesystem;
+    $files->ensureDirectoryExists($this->kitDestination);
+    $files->put($this->kitDestination.'/field.blade.php', 'custom field');
+
+    $this->artisan('malevich:add', ['name' => 'input', '--force' => true])
+        ->doesntExpectOutputToContain('is required')
+        ->assertSuccessful();
+
+    expect(file_get_contents($this->kitDestination.'/field.blade.php'))->toBe('custom field')
+        ->and($this->kitDestination.'/input.blade.php')->toBeFile();
+});
+
+it('does not add a dependency twice when it is also named', function () {
+    $this->artisan('malevich:add', ['name' => ['input', 'field']])
+        ->doesntExpectOutputToContain('is required')
+        ->assertSuccessful();
 });
 
 it('points to the theme tokens until they are published', function () {
@@ -100,7 +136,7 @@ it('points to the theme tokens until they are published', function () {
 });
 
 it('publishes the kit theme tokens', function () {
-    $published = resource_path('css/malevich-theme.css');
+    $published = resource_path('css/vendor/malevich.css');
 
     try {
         $this->artisan('vendor:publish', ['--tag' => 'malevich:theme'])->assertSuccessful();
