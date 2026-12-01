@@ -1,6 +1,8 @@
 <?php
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\View\ComponentAttributeBag;
+use Malevich\Malevich;
 use Malevich\Support\ScopedProps;
 
 it('maps scoped attributes to explicitly declared camel-case props', function () {
@@ -61,6 +63,7 @@ it('uses declared props as the contract without reserving any namespace', functi
 
 it('does not rewrite comments verbatim blocks or escaped props directives', function () {
     $template = <<<'BLADE'
+        @base('inline-flex')
         {{-- @props(['iconOnly' => false]) --}}
         @verbatim @props(['iconOnly' => false]) @endverbatim
         @@props(['iconOnly' => false])
@@ -74,8 +77,44 @@ it('does not rewrite comments verbatim blocks or escaped props directives', func
     expect(ScopedProps::compile($template))->toBe($template);
 });
 
+it('leaves literal props intact for subsequent Blade compilation hooks', function () {
+    $template = "@props(['iconOnly' => false])\n<button>{{ \$slot }}</button>";
+    $prepared = null;
+    Blade::prepareStringsForCompilationUsing(function (string $source) use (&$prepared): string {
+        return $prepared = $source;
+    });
+
+    Blade::compileString($template);
+
+    expect($prepared)->toBe($template);
+});
+
+it('ignores Malevich directives in comments, verbatim blocks and escaped text', function () {
+    $template = <<<'BLADE'
+        @props(['iconOnly' => false])
+        {{-- @base('inline-flex') --}}
+        @verbatim <button @attributes></button> @endverbatim
+        @@size(['sm' => 'text-sm'])
+        @php($note = "@base('inline-flex')")
+        <style>@variant dark { color: white; }</style>
+        BLADE;
+
+    expect(ScopedProps::compile($template))->toBe($template);
+});
+
+it('recognizes configured directive and option names', function () {
+    config(['malevich.directives.attributes' => 'uiAttributes', 'malevich.options' => ['density']]);
+    Malevich::flushConfig();
+
+    $props = "@props(['compact' => false])";
+
+    expect(ScopedProps::compile($props.'<button @uiAttributes></button>'))->toContain('ScopedProps::extract')
+        ->and(ScopedProps::compile($props."@density(['compact' => 'p-1'])"))->toContain('ScopedProps::extract')
+        ->and(ScopedProps::compile($props.'<button @attributes></button>'))->toBe($props.'<button @attributes></button>');
+});
+
 it('recognizes whitespace before a props expression', function () {
-    expect(ScopedProps::compile("@props (['iconOnly' => false])"))->toContain('ScopedProps::extract');
+    expect(ScopedProps::compile("@props (['iconOnly' => false])\n<div @attributes></div>"))->toContain('ScopedProps::extract');
 });
 
 it('keeps metadata isolated between component instances', function () {
@@ -86,7 +125,7 @@ it('keeps metadata isolated between component instances', function () {
 });
 
 it('can prepare a template more than once without wrapping props again', function () {
-    $compiled = ScopedProps::compile("@props(['iconOnly' => false])");
+    $compiled = ScopedProps::compile("@props(['iconOnly' => false])\n<div @attributes></div>");
 
     expect(ScopedProps::compile($compiled))->toBe($compiled);
 });

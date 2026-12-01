@@ -6,6 +6,7 @@ namespace Malevich\Support;
 
 use Illuminate\Support\Str;
 use Illuminate\View\ComponentAttributeBag;
+use Malevich\Malevich;
 use WeakMap;
 
 /**
@@ -109,15 +110,24 @@ final class ScopedProps
             return $template;
         }
 
-        $pattern = '/(?(DEFINE)'.TagScanner::PARENS.')'
+        $directives = Malevich::directives();
+        $renderers = $directives['attributes'].'|'.$directives['styled'];
+        unset($directives['attributes'], $directives['styled']);
+
+        $declarations = implode('|', array_merge($directives, Malevich::options()));
+        $prefix = '/(?(DEFINE)'.TagScanner::PARENS.')'
             .'@verbatim.*?@endverbatim(*SKIP)(*FAIL)'
             .'|\{\{--.*?--\}\}(*SKIP)(*FAIL)'
             .'|<\?(?:php|=).*?\?>(*SKIP)(*FAIL)'
             .'|(?<!@)@php\s*(?&parens)(*SKIP)(*FAIL)'
-            .'|(?<!@)@php\b.*?@endphp(*SKIP)(*FAIL)'
-            .'|(?<!@)@props\s*(?&parens)/s';
+            .'|(?<!@)@php\b.*?@endphp(*SKIP)(*FAIL)';
 
-        return preg_replace_callback($pattern, function (array $match): string {
+        // Leave ordinary @props intact for Blade and third-party compilers.
+        if (! preg_match($prefix.'|(?<!@)@(?:(?:'.$renderers.')\b|(?:'.$declarations.')\s*\()/s', $template)) {
+            return $template;
+        }
+
+        return preg_replace_callback($prefix.'|(?<!@)@props\s*(?&parens)/s', function (array $match): string {
             $expression = substr($match[0], (int) strpos($match[0], '(') + 1, -1);
 
             if (trim($expression) === '$__malevichPropDefaults') {
