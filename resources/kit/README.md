@@ -131,9 +131,9 @@ Variant and color are independent. Colors describe semantic roles:
 | Role | Tailwind color scale | Purpose |
 | --- | --- | --- |
 | `primary` | `primary` | main action |
-| `secondary` | `gray` | supporting action with a light gray solid fill in light mode and a dark gray fill in dark mode |
+| `secondary` | `secondary` | supporting action with a light gray solid fill in light mode and a dark gray fill in dark mode |
 | `accent` | `accent` | optional accent distinct from the main brand action |
-| `contrast` | black and white | high-emphasis monochrome action with a black solid fill in light mode and a white fill in dark mode |
+| `contrast` | `gray` | high-emphasis action with a `gray-950` solid fill in light mode and a `gray-50` fill in dark mode |
 | `success` | `success` | positive result |
 | `warning` | `warning` | caution |
 | `danger` | `danger` | destructive action |
@@ -149,11 +149,11 @@ With the default [theme tokens](#theme-tokens), every text color has at least 4.
 
 If you point a role at another color in `vendor/malevich.css`, check its contrast: a lighter hue may need the next darker shade. For full AA with an orange `primary`, change its solid case to `bg-primary-700 text-white hover:bg-primary-800` and its text to `text-primary-800`, as the statuses do.
 
-The component uses your application's named Tailwind color scales, including `primary`, `accent`, `success`, `warning`, `danger` and `info`. The button's `secondary` role uses `gray-*` utilities. `contrast` uses black and white, with a gray hover fill for the solid variant.
+The component uses your application's named Tailwind color scales, including `primary`, `secondary`, `accent`, `success`, `warning`, `danger` and `info`. The `contrast` role uses the `gray-*` scale directly.
 
 #### Theme tokens
 
-The kit ships these tokens in [`theme.css`](theme.css): every role mapped onto one of Tailwind's built-in colors (`primary` is `orange`, `secondary` the warm grey `stone`, `accent` `violet`; the statuses are `green`, `yellow`, `red` and `blue`), `gray` remapped to the pure grey `neutral`, and `brand` set to `rounded-xl`. Publish it and import it after Tailwind:
+The kit ships these tokens in [`theme.css`](theme.css): `primary` uses `orange`, `secondary` uses the theme's `gray` scale, and `accent` uses `violet`. The status palettes use `green`, `yellow`, `red` and `blue`. The kit maps `gray` to `neutral` and sets `brand` to `rounded-xl`. Publish it and import it after Tailwind:
 
 ```bash
 php artisan vendor:publish --tag=malevich:theme
@@ -183,7 +183,7 @@ Without these tokens the button renders without colors or rounded corners: Tailw
 <x-button color="contrast">Continue</x-button>
 ```
 
-Use `secondary` in existing buttons that declare `color="neutral"`. Pair `secondary` with `contrast` for two monochrome actions at different levels of emphasis. The `soft` and `surface` contrast variants use a translucent black or white tint. `outline` uses a black or white border, and transparent variants use theme-aware black or white text.
+Use `secondary` in existing buttons that declare `color="neutral"`. Pair `secondary` with `contrast` for two monochrome actions at different levels of emphasis. The `soft` and `surface` contrast variants use a translucent gray tint. The border in `outline` and the text in transparent variants use `gray-950` in light mode and `gray-50` in dark mode.
 
 Customize a color's literal classes in the `@cases('color', [...], when: ['variant' => ...])` block of its treatment and its focus outline in `@color`. Each treatment has one block: solid, soft, surface and outline backgrounds and borders, the text color of every treatment but solid, and the hover tint of outline and ghost. `elevated` is the same for every color, so its classes live in `@variant`. Sizes use `@cases('size', ...)`: each size groups the root's dimensions and padding with the content, loading, leading, trailing and spinner classes. Each target still resolves its own size independently. No custom CSS variables, inline styles or generated class names are used.
 
