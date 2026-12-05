@@ -1,150 +1,209 @@
 # Cheat sheet
 
-## In a component
+For component design, file layout, and complete recipes, see the [Malevich cookbook](../llms.txt).
+
+## Save button with named targets
 
 ```blade
-{{-- defaults --}}
-@props(['variant' => 'primary', 'size' => 'md', 'loading' => false, 'title' => null])
-
-{{-- always-on classes --}}
-@base('inline-flex items-center')
-
-{{-- value -> classes --}}
-@variant(['primary' => '...', 'outline' => '...'])
-@size(['sm' => '...', 'md' => '...'])
-@color(['gray' => '...', 'red' => '...'])
-
-{{-- any option name --}}
-@option('radius', ['md' => 'rounded-md', 'full' => 'rounded-full'])
-
-{{-- booleans --}}
-@option('checked', ['true' => '...', 'false' => '...'])
-
-{{-- inner element "icon" / "title" --}}
-@size('icon', ['sm' => 'size-3', 'md' => 'size-4'])
-@base('title', 'font-semibold')
-
-{{-- grouped by value: one entry per value, classes per element --}}
-@cases('variant', [
-    'primary' => ['default' => '...', 'icon' => '...'],
-    'outline' => ['default' => '...', 'icon' => '...'],
+{{-- resources/views/components/save-action.blade.php --}}
+@props([
+    'variant' => 'solid',
+    'size' => 'md',
+    'loading' => false,
 ])
 
-{{-- when ALL conditions match; a list means "any of" --}}
-@compound(['variant' => 'primary', 'size' => 'lg'], 'shadow-lg')
-@compound(['variant' => ['outline', 'ghost']], 'bg-transparent')
-@compound(['loading' => true], 'cursor-wait')
-@compound(['size' => 'sm'], targets: ['default' => 'px-2', 'icon' => 'size-3'])
-@compound(['size' => 'sm'], targets: ['leading,trailing' => 'size-3'])   {{-- one key, several elements --}}
-{{-- @attributes(override: ['aria-busy' => 'true']): wins over the tag; merge: is only a default --}}
+@base('button', [
+    'relative inline-flex items-center rounded-md border',
+    'font-medium',
+    'focus-visible:outline-2 disabled:opacity-60',
+])
+@base('label', 'truncate')
+@base('indicator', [
+    'absolute end-3 rounded-full border-2 border-current border-r-transparent',
+    'motion-safe:animate-spin',
+])
 
-<button class="relative" @attributes(merge: ['type' => 'button'])>   {{-- class="" works like @base --}}
-    <svg @attributes('icon')></svg>
-    <span @attributes('title')>{{ $title }}</span>                  {{-- takes <x-slot:title class="..."> --}}
-    @styled('badge')<i @attributes('badge')></i>@endstyled         {{-- only when it has classes --}}
-    {{ $slot }}
+@cases('variant', [
+    'solid' => [
+        'button' => [
+            'border-transparent bg-zinc-900 text-white',
+            'hover:bg-zinc-800',
+            'dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white',
+        ],
+    ],
+    'outline' => [
+        'button' => [
+            'border-zinc-300 text-zinc-900 hover:bg-zinc-100',
+            'dark:border-zinc-700 dark:text-white dark:hover:bg-zinc-800',
+        ],
+    ],
+])
+
+@cases('size', [
+    'sm' => [
+        'button' => 'h-8 ps-3 pe-8',
+        'label' => 'text-xs',
+        'indicator' => 'size-3',
+    ],
+    'md' => [
+        'button' => 'h-10 ps-4 pe-9',
+        'label' => 'text-sm',
+        'indicator' => 'size-4',
+    ],
+])
+
+@compound('button', [
+    'variant' => 'outline',
+    'size' => 'md',
+], 'shadow-sm')
+
+<button
+    @attributes(
+        'button',
+        slot: $attributes,
+        merge: ['type' => 'button'],
+        override: [
+            'aria-busy' => $loading ? 'true' : null,
+            'disabled' => $loading ? true : null,
+        ],
+    )
+>
+    <span @attributes('label')>{{ $label ?? $slot }}</span>
+
+    @if ($loading)
+        <span @attributes('indicator', merge: ['aria-hidden' => 'true'])></span>
+    @endif
 </button>
 ```
 
-## More `@attributes` forms
-
 ```blade
-<button @attributes>                                         {{-- main element --}}
-<button @attributes(merge: ['type' => 'button'])>            {{-- defaults; the tag wins --}}
-<button @attributes(override: ['aria-busy' => $loading ? 'true' : null])>   {{-- null: leave it, false: remove --}}
-<button @attributes(merge: ['type' => 'button'], override: ['role' => 'switch'])>
-<div @attributes(class: $classes)>                           {{-- classes as an argument --}}
-<h2 @attributes('title')>                                    {{-- inner element + <x-slot:title> attributes --}}
-<h2 @attributes('heading', slot: $title)>                    {{-- attributes of a slot with another name --}}
-<h2 @attributes('title', slot: false)>                       {{-- ignore the slot's attributes --}}
-<x-icon @attributes('icon') />                               {{-- works on component tags too --}}
+<x-save-action type="submit" :loading="$saving" class="mt-4">
+    Save changes
+</x-save-action>
+
+<x-save-action variant="outline" size="sm">
+    <x-slot:label size="md" class="tracking-wide">
+        Save draft
+    </x-slot:label>
+</x-save-action>
+
+<x-save-action loading indicator:class="opacity-70">Save changes</x-save-action>
 ```
 
-## Using it
+- Declare props and styles before markup. Option defaults come from `@props`. Use full, literal class names so Tailwind can discover them.
+- Name each target in a multi-target component. Here `slot: $attributes` explicitly gives the named `button` target the caller's ordinary attributes. `label` receives its matching slot automatically and resolves its own `size`.
+- The button reserves space for the indicator at each size. `@if ($loading)` controls whether it renders. Use `@styled` for decorative parts whose presence depends on the resolved classes, and declare their classes in the rules that activate them.
+- Keep one readable component in a single file. Group related subcomponents around `index.blade.php` and keep shared partials with their area, such as `resources/views/partials/form/control-sizes.blade.php` for form controls.
+
+## Directives and attribute forms
+
+| Use | Syntax |
+| --- | --- |
+| Base classes | `@base(classes)` or `@base('label', classes)` |
+| One option | `@variant(map)`, `@size(map)`, `@color(map)`, `@option('radius', map)` |
+| One option on a named target | `@size('label', map)` |
+| One option across targets | `@cases('size', [value => [target => classes]])` |
+| Cases with extra conditions | `@cases('color', map, when: ['variant' => ['outline', 'ghost']])` |
+| Several conditions or a flag | `@compound(conditions, classes)` or `@compound('label', conditions, classes)` |
+| One condition set across targets | `@compound(conditions, targets: ['leading,trailing' => 'size-4'])` |
+| Render only if styled | `@styled('indicator') … @endstyled` |
+| Render a single-target component | `<button @attributes>` |
+| Set defaults | `@attributes(merge: ['type' => 'button'])` |
+| Enforce an attribute | `@attributes(override: ['aria-busy' => $loading ? 'true' : null])` |
+| Add element-local classes | `@attributes(class: $classes)` |
+| Attach a differently named slot | `@attributes('heading', slot: $title)` |
+| Ignore the matching slot | `@attributes('heading', slot: false)` |
+| Forward resolved attributes to a child | `<x-icon @attributes('icon') />` |
+
+All compound conditions must match. A list within a condition accepts any of its values. Boolean maps use `'true'` and `'false'` keys. `merge:` lets the caller win. In `override:`, `null` skips the override, `false` removes an attribute, and `class` is invalid. Use only one attribute renderer per tag.
+
+Class order is base → element-local class → option maps → matching compounds and conditional cases → merged class → caller class. Malevich deduplicates tokens. Resolving competing Tailwind utilities requires a class merger.
+
+### Targeted choices and modifiers
 
 ```blade
-<x-button>Save</x-button>
-<x-button variant="outline" size="sm" class="mt-2" wire:click="save">Save</x-button>
-<x-button :size="['default' => 'lg', 'icon' => 'sm']">Big button, small icon</x-button>
-<x-button loading>Saving</x-button>
-<x-button aria-busy="false" loading>Go</x-button>        {{-- override: aria-busy="true" wins --}}
+<x-save-action label:size="sm">Save changes</x-save-action>
+
+<x-save-action :size="['button' => 'md', 'label' => 'sm']">
+    Save changes
+</x-save-action>
+
+<x-caption text:value.uppercase.limit[24]="Payment reference" />
+<x-caption :text:value.uppercase[false].limit[]="$reference" />
 ```
 
-### Inner elements from the outside
-
-```blade
-{{-- targeted attributes: target:option --}}
-<x-button icon:size="lg" icon:class="text-red-500">Save</x-button>
-
-{{-- settings on a named slot --}}
-<x-card>
-    <x-slot:title size="lg" class="font-bold" id="billing-title">Billing</x-slot:title>
-    <x-slot:title :size="$titleSize">Billing</x-slot:title>
-</x-card>
-
-{{-- modifiers: target:prop.modifier[arg] --}}
-<x-caption text:value.uppercase.limit[12]="Account settings" />
-<x-caption text:value.uppercase[false].limit[]="Account settings" />
-<x-caption :text:value.limit[24]="$caption" />
-```
+Choices resolve in order from fluent choice → slot → targeted attribute → template prop → ordinary tag attribute. Use a matching slot for caller-supplied content and settings. The `text:value` input can map to a declared `textValue` prop. Read its settings with `$attributes->for('text')->modifiers('value')`. Bare modifiers are `true`, `[false]` is `false`, `[24]` is the string `'24'`, and `[]` is `null`.
 
 ## The `$attributes` API
 
 ```blade
-<div {{ $attributes->variant($variant)->size($size) }}>
-<svg {{ $attributes->for('icon')->color('gray')->merge(['aria-hidden' => 'true']) }}>
-<div {{ $attributes->use(['size' => 'lg', 'color' => 'red']) }}>
-<div {{ $attributes->use('icon', ['size' => 'lg']) }}>       {{-- inner element + values --}}
-<h2 {{ $attributes->for('title')->slot($title) }}>           {{-- attach a named slot --}}
-<div {{ $attributes->override(['role' => 'switch']) }}>
-<div x-bind:class="'{{ $attributes->for('panel')->toClasses() }}'">
+@php
+    $buttonAttrs = $attributes->use('button', [
+        'variant' => $variant,
+        'size' => $size,
+    ])->slot($attributes)->merge(['type' => 'button']);
+@endphp
 
-{{-- every call returns a new object: branch safely --}}
-@php($button = $attributes->size($size))
-<div {{ $button }}><span {{ $button->for('icon') }}></span></div>
-
-{{-- merge() returns a plain bag: call it last --}}
-{{ $attributes->variant($variant)->merge([...]) }}
+<button {{ $buttonAttrs }}>{{ $slot }}</button>
 ```
 
-```php
-// modifiers inside the component
-$settings = $attributes->for('text')->modifiers('value');   // text:value.uppercase.limit[24]
-```
+Fluent methods need explicit prop values and slot attachment. The builder is immutable. Enter the Malevich API with `use()`, `for()`, `option()` or a configured option shortcut before native bag methods. Once you have an `Element`, its `merge()` and `override()` return another `Element`. Resolve before calling `only()` or `except()` if the filtered result needs generated classes. Use `toClasses()` for just the class string.
 
 ## In the browser (Alpine)
 
 ```php
 // config/malevich.php
-'data_attributes' => true,   // data-component="button" data-variant="danger" data-loading
+'data_attributes' => true,
 ```
+
+Automatic data hooks are emitted on the configured default target. For a separately named target, expose the hooks it needs through `merge:` or `override:`.
 
 ```blade
 {{-- Tailwind data-* variants: switch only the attribute --}}
-@base('data-[tone=danger]:bg-red-600 data-[tone=info]:bg-blue-600')
-<div x-data="{ tone: 'info' }" x-bind:data-tone="tone" @attributes>...</div>
+@base([
+    'data-[tone=danger]:bg-red-600',
+    'data-[tone=info]:bg-blue-600',
+])
 
-{{-- let the server prepare every variant --}}
-<button
-    x-data="{ variant: 'primary', classes: {{ Js::from($attributes->size($size)->classesFor('variant')) }} }"
+<div
+    x-data="{ tone: 'info' }"
+    x-bind:data-tone="tone"
+    @attributes
+>{{ $slot }}</div>
+```
+
+For a complete class map in Alpine, resolve it on the server and serialize with `Js::from`. A list in the second argument limits which values appear in the result.
+
+```blade
+@php($classesByVariant = $attributes->size($size)->classesFor('variant', ['info', 'danger']))
+
+<span
+    x-data="{ variant: 'info', classes: {{ \Illuminate\Support\Js::from($classesByVariant) }} }"
     x-bind:class="classes[variant]"
-    x-on:click="variant = 'danger'"
->{{ $slot }}</button>
-
-{{ Js::from($attributes->classesFor('variant', ['primary', 'danger'])) }}   {{-- only some values --}}
-{{ Js::from($attributes->for('icon')->classesFor('size')) }}                {{-- inner element --}}
+>
+    {{ $slot }}
+</span>
 ```
 
 ## Configuration
 
 ```php
 // config/malevich.php
-'options' => ['variant', 'size', 'color', 'radius'],     // adds @radius and ->radius('full')
-'directives' => ['styled' => 'present'],                 // rename on a clash: @present ... @endpresent
-'components' => ['path' => resource_path('views/components'), 'prefix' => 'ui'],   // <x-ui::button>
-'merge_classes' => false,                                // only remove duplicates
-'playground' => ['enabled' => true, 'path' => 'malevich', 'middleware' => ['web', 'auth']],
+'options' => ['variant', 'size', 'color', 'radius'],
+'directives' => ['styled' => 'present'],
+'components' => [
+    'path' => resource_path('views/ui'),
+    'prefix' => 'ui',
+],
+'merge_classes' => false,
+'playground' => [
+    'enabled' => true,
+    'path' => 'malevich',
+    'middleware' => ['web', 'auth'],
+],
 ```
+
+These settings add `@radius`, rename `@styled` to `@present` with `@endpresent`, and register tags like `<x-ui::save-action>`. With merging disabled, duplicate tokens are still removed.
 
 ```php
 // AppServiceProvider::boot(): a call in code wins over the config
