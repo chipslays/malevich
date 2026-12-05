@@ -53,14 +53,6 @@ You write **which classes belong to which option**. Malevich picks the right one
 
 No ternaries, no `$attributes->class([...])` chains, no JavaScript, no build step. Works with Tailwind or any other CSS.
 
-## Building components with an AI coding assistant
-
-Give your assistant [llms.txt](llms.txt) before it creates or refactors a Malevich component. It covers component structure and formatting, named targets, class maps, attribute forwarding, and how to verify the rendered Blade output.
-
-If you installed Malevich with Composer, point the assistant to `vendor/malevich/malevich/llms.txt`.
-
-> Read `vendor/malevich/malevich/llms.txt`, then build a Blade component for the shipping country field. Follow this project's component conventions and verify that the rendered select receives its form attributes and validation state.
-
 ## Installation
 
 Requires Laravel 12.75+ on PHP 8.2+ or Laravel 13.45+ on PHP 8.3+.
