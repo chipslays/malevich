@@ -3,6 +3,7 @@
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
 use Malevich\MalevichServiceProvider;
+use Malevich\Playground\Playground;
 
 beforeEach(function () {
     $this->kitDestination = sys_get_temp_dir().'/malevich-add-'.uniqid();
@@ -13,14 +14,17 @@ afterEach(function () {
     (new Filesystem)->deleteDirectory($this->kitDestination);
 });
 
-it('copies a kit component into the configured directory without altering its source', function () {
+it('copies the button directory into the configured directory', function () {
     $this->artisan('malevich:add', ['name' => 'button'])
         ->expectsOutputToContain('Kit component added.')
         ->expectsOutputToContain('<x-button>')
+        ->expectsOutputToContain('<x-button.group>')
         ->assertSuccessful();
 
-    expect(file_get_contents($this->kitDestination.'/button.blade.php'))
-        ->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button.blade.php'));
+    expect(file_get_contents($this->kitDestination.'/button/index.blade.php'))
+        ->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button/index.blade.php'))
+        ->and(file_get_contents($this->kitDestination.'/button/group.blade.php'))
+        ->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button/group.blade.php'));
 
     Blade::anonymousComponentPath($this->kitDestination, 'added');
 
@@ -28,14 +32,14 @@ it('copies a kit component into the configured directory without altering its so
         ->toContain('<button', 'bg-primary-600', 'rounded-brand', 'Save');
 });
 
-it('accepts a Blade filename and reports the configured component prefix', function () {
+it('accepts a Blade filename and reports the configured component prefix', function (string $name) {
     config(['malevich.components.prefix' => 'ui']);
 
-    $this->artisan('malevich:add', ['name' => 'button.blade.php'])
+    $this->artisan('malevich:add', ['name' => $name])
         ->expectsOutputToContain('<x-ui::button>')->assertSuccessful();
 
-    expect($this->kitDestination.'/button.blade.php')->toBeFile();
-});
+    expect($this->kitDestination.'/button/index.blade.php')->toBeFile();
+})->with(['button.blade.php', 'button.index', 'button/index.blade.php']);
 
 it('preserves existing components unless force is explicit', function () {
     $files = new Filesystem;
@@ -51,7 +55,8 @@ it('preserves existing components unless force is explicit', function () {
         ->expectsOutputToContain('Kit component overwritten.')->assertSuccessful();
 
     expect(file_get_contents($this->kitDestination.'/button.blade.php'))
-        ->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button.blade.php'));
+        ->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button/index.blade.php'));
+    expect($this->kitDestination.'/button/index.blade.php')->not->toBeFile();
 });
 
 it('lists available components for an unknown kit name without creating files', function () {
@@ -87,18 +92,18 @@ it('does not replace a directory even when forced', function () {
 
 it('lets you pick several kit components when no name is given', function () {
     $this->artisan('malevich:add')
-        ->expectsChoice('Which kit components do you want to add?', ['button', 'input'], ['button', 'field', 'input'])
+        ->expectsChoice('Which kit components do you want to add?', ['button', 'input'], ['button', 'button/group', 'field', 'input'])
         ->expectsOutputToContain('Kit component added.')
         ->assertSuccessful();
 
-    expect($this->kitDestination.'/button.blade.php')->toBeFile()
+    expect($this->kitDestination.'/button/index.blade.php')->toBeFile()
         ->and($this->kitDestination.'/input.blade.php')->toBeFile();
 });
 
 it('adds several named kit components at once', function () {
     $this->artisan('malevich:add', ['name' => ['button', 'input']])->assertSuccessful();
 
-    expect($this->kitDestination.'/button.blade.php')->toBeFile()
+    expect($this->kitDestination.'/button/index.blade.php')->toBeFile()
         ->and($this->kitDestination.'/input.blade.php')->toBeFile();
 });
 
@@ -110,6 +115,60 @@ it('adds the components a kit component needs', function () {
     expect($this->kitDestination.'/input.blade.php')->toBeFile()
         ->and($this->kitDestination.'/field.blade.php')->toBeFile();
 });
+
+it('installs the nested button group and previews it with its namespaced buttons', function () {
+    config(['malevich.components.prefix' => 'actions']);
+
+    $this->artisan('malevich:add', ['name' => 'button'])
+        ->expectsOutputToContain('<x-actions::button>')
+        ->expectsOutputToContain('<x-actions::button.group>')
+        ->assertSuccessful();
+
+    expect($this->kitDestination.'/button/index.blade.php')->toBeFile()
+        ->and($this->kitDestination.'/button/group.blade.php')->toBeFile();
+
+    Blade::anonymousComponentPath($this->kitDestination, 'actions');
+
+    $playground = Playground::make();
+    $components = $playground->components();
+    expect($components)->toHaveKeys(['actions::button', 'actions::button.group'])
+        ->not->toHaveKey('actions::button.index');
+
+    $preview = $playground->sheet('actions::button.group', $components['actions::button.group'])['default'];
+    expect($preview->error)->toBeNull()
+        ->and($preview->html)->toContain('role="group"', 'bg-secondary-50', 'data-button-borderless');
+});
+
+it('preserves a group already in the button directory unless force is explicit', function () {
+    $files = new Filesystem;
+    $group = $this->kitDestination.'/button/group.blade.php';
+    $files->ensureDirectoryExists(dirname($group));
+    $files->put($group, 'custom group');
+
+    $this->artisan('malevich:add', ['name' => 'button'])->assertSuccessful();
+    expect(file_get_contents($group))->toBe('custom group');
+
+    $this->artisan('malevich:add', ['name' => 'button', '--force' => true])->assertSuccessful();
+    expect(file_get_contents($group))->toBe(file_get_contents(dirname(__DIR__, 2).'/resources/kit/button/group.blade.php'));
+});
+
+it('uses an existing Blade button entry point when adding its group', function (string $path) {
+    $files = new Filesystem;
+    $button = $this->kitDestination.'/'.$path;
+    $files->ensureDirectoryExists(dirname($button));
+    $files->put($button, '<button>{{ $slot }}</button>');
+
+    $this->artisan('malevich:add', ['name' => 'button.group', '--force' => true])
+        ->doesntExpectOutputToContain('is required')
+        ->assertSuccessful();
+
+    Blade::anonymousComponentPath($this->kitDestination, 'actions');
+
+    expect(file_get_contents($button))->toBe('<button>{{ $slot }}</button>')
+        ->and($this->kitDestination.'/button/index.blade.php')->not->toBeFile()
+        ->and($this->render('<x-actions::button.group><x-actions::button>Save</x-actions::button></x-actions::button.group>'))
+        ->toContain('role="group"', '<button>Save</button>');
+})->with(['button.blade.php', 'button/button.blade.php']);
 
 it('keeps an existing dependency even when forced', function () {
     $files = new Filesystem;

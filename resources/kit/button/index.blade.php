@@ -348,7 +348,10 @@
 
 {{-- Markup --}}
 
-<x-malevich::primitive :as="$as" :disabled="$disabled || $loading" @attributes(override: ['aria-busy' => $loading ? 'true' : null])>
+<x-malevich::primitive :as="$as" :disabled="$disabled || $loading" @attributes(
+    merge: ['data-button-borderless' => in_array($variant, ['solid', 'soft', 'ghost', 'link'], true) ? '' : null],
+    override: ['aria-busy' => $loading ? 'true' : null],
+)>
     @if ($loading)
         <span @attributes('loading', merge: ['aria-hidden' => $hasLoadingLabel ? null : 'true'])>
             <svg @attributes('spinner', merge: ['aria-hidden' => 'true']) viewBox="0 0 24 24" fill="none">

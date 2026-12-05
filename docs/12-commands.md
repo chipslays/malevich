@@ -36,11 +36,11 @@ php artisan vendor:publish --tag malevich:config
 
 ```bash
 php artisan malevich:add button
-php artisan malevich:add button --force    # replace an existing copy
+php artisan malevich:add button --force    # replace the installed button and group
 php artisan malevich:add                   # pick a kit component from a list
 ```
 
-Copies the complete component from the package's [kit](../resources/kit/README.md) into `malevich.components.path`, creating the folder if needed. The default destination is `resources/views/components/button.blade.php`. The command prints the tag to use, including your configured `components.prefix`.
+Copies the complete component from the package's [kit](../resources/kit/README.md) into `malevich.components.path`, creating the folder if needed. A fresh `malevich:add button` copies the `button/` directory with `index.blade.php` and `group.blade.php`. The command prints the tags to use, including your configured `components.prefix`.
 
 The installer adapts the kit's directives and dependency tags to your current configuration. For example, `malevich:add input` copies `field` when needed and uses its configured tag in the new input template. An existing dependency is kept unless you explicitly name it with `--force`.
 

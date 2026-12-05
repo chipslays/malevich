@@ -1,11 +1,21 @@
 <?php
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
 use Malevich\Playground\Playground;
 
 function kitFiles(): array
 {
-    return glob(dirname(__DIR__, 2).'/resources/kit/*.blade.php') ?: [];
+    $files = [];
+
+    foreach ((new Filesystem)->allFiles(dirname(__DIR__, 2).'/resources/kit') as $file) {
+        if (str_ends_with($file->getFilename(), '.blade.php')) {
+            $name = str_replace(['/', '\\'], '.', substr($file->getRelativePathname(), 0, -strlen('.blade.php')));
+            $files[$name] = [$file->getPathname(), $name];
+        }
+    }
+
+    return $files;
 }
 
 beforeEach(function () {
@@ -13,11 +23,11 @@ beforeEach(function () {
 });
 
 describe('every component', function () {
-    it('renders every value of every option', function (string $file) {
-        $name = basename($file, '.blade.php');
+    it('renders every value of every option', function (string $file, string $name) {
+        $name = str_ends_with($name, '.index') ? substr($name, 0, -strlen('.index')) : $name;
         $component = Playground::make()->components()['kit::'.$name] ?? null;
 
-        expect($component)->not->toBeNull();
+        expect($component['file'] ?? null)->toBe(realpath($file));
 
         foreach ($component['options'] as $option => $values) {
             foreach ($values as $value) {

@@ -88,7 +88,14 @@ final class Playground
     {
         $components = [];
 
-        foreach ($this->scanner->components(all: true) as $name => $component) {
+        $discovered = $this->scanner->components(all: true);
+        foreach ($discovered as $name => $component) {
+            $parent = Str::beforeLast($name, '.');
+
+            if ($parent !== $name && ($discovered[$parent]['file'] ?? null) === $component['file']) {
+                continue;
+            }
+
             if (! str_starts_with($name, 'malevich::')) {
                 $components[$name] = ['file' => $component['file'], 'options' => $this->ordered($component['options'])];
             }

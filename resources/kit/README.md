@@ -6,7 +6,7 @@ Add the ready-made button to an app with Malevich and Tailwind CSS 4:
 php artisan malevich:add button
 ```
 
-This copies `button.blade.php` into `malevich.components.path` (by default, `resources/views/components`) and prints the component tag, respecting `malevich.components.prefix`. The copied file belongs to your project: edit it freely; package updates do not replace it. An existing file is preserved unless you explicitly pass `--force`. Without a name the command lets you pick a kit component from a list; an unknown name prints the available ones.
+The installer copies the `button/` directory into `malevich.components.path` (by default, `resources/views/components`). Use `<x-button>` for `button/index.blade.php` and `<x-button.group>` for `button/group.blade.php`, or use the tags printed for your configured `malevich.components.prefix`. If you already have `button.blade.php` or `button/button.blade.php`, the installer follows Blade's lookup order to find your copy. Existing files are preserved by default. Passing `--force` replaces the installed button and group.
 
 ```bash
 php artisan malevich:add button --force
@@ -15,6 +15,20 @@ php artisan malevich:add button --force
 Include the destination in Tailwind's source scanning and publish the [theme tokens](#theme-tokens) the kit uses. No JavaScript is needed. A component built from other kit components brings them along: `input` also adds `field`, unless you already have one. `make:malevich` creates an empty scaffold; `malevich:add` copies a complete kit component.
 
 The repository playground registers this directory automatically and defines the theme tokens below: run `composer serve` and open `/malevich`.
+
+## Button group
+
+The group comes with `malevich:add button`. To add the group to an existing button, run `php artisan malevich:add button.group`. If your copy of the button predates the group, bring over its `data-button-borderless` attribute to get dividers after `solid`, `soft`, `ghost` and `link` buttons.
+
+```blade
+<x-button.group aria-label="View">
+    <x-button variant="surface" color="secondary">List</x-button>
+    <x-button variant="solid" color="contrast">Board</x-button>
+    <x-button variant="surface" color="secondary" href="/calendar">Calendar</x-button>
+</x-button.group>
+```
+
+Place the buttons directly in the group. Use the same `size` and `radius` on each button for an even outer edge. Set `orientation="vertical"` to stack the buttons, or omit it for the default horizontal layout, which follows the document direction. Use `aria-label` or `aria-labelledby` to name the group. Each button keeps its own action, state and tab stop.
 
 ## Button
 

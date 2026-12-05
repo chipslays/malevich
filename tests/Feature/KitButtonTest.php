@@ -345,7 +345,7 @@ it('stretches a block button to the full width', function () {
 });
 
 it('declares its palette with conditional cases instead of building a recipe by hand', function () {
-    $source = file_get_contents(dirname(__DIR__, 2).'/resources/kit/button.blade.php');
+    $source = file_get_contents(dirname(__DIR__, 2).'/resources/kit/button/index.blade.php');
 
     expect($source)->toContain("when: ['variant' => 'solid']")
         ->not->toContain('Malevich::recipe(')

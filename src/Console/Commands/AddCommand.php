@@ -25,16 +25,18 @@ class AddCommand extends Command
     protected $description = 'Copy ready-made kit components into your project';
 
     /**
-     * Kit components that render other kit components, added along with them.
+     * Kit components that use other kit components, added along with them.
      *
      * @var array<string, list<string>>
      */
     private const DEPENDENCIES = [
+        'button/group' => ['button'],
         'input' => ['field'],
     ];
 
     public function handle(Filesystem $files): int
     {
+        $sources = self::sources($files);
         $names = array_values(array_unique((array) $this->argument('name')));
 
         if ($names === []) {
@@ -46,7 +48,7 @@ class AddCommand extends Command
 
             $names = multiselect(
                 label: 'Which kit components do you want to add?',
-                options: self::available($files),
+                options: array_keys($sources),
                 required: true,
                 hint: 'Space to select, Enter to confirm.',
             );
@@ -73,30 +75,46 @@ class AddCommand extends Command
                 continue;
             }
 
-            $requested[str_replace('.', '/', $name)] = true;
+            $name = str_replace('.', '/', $name);
+            $canonical = array_search($name, $sources, true);
+            $requested[$canonical === false ? $name : $canonical] = true;
         }
 
-        $dependencies = [];
+        $bundled = [];
         foreach (array_keys($requested) as $name) {
+            if (($sources[$name] ?? null) === $name.'/index') {
+                foreach (array_keys($sources) as $child) {
+                    if (str_starts_with($child, $name.'/')) {
+                        $bundled[$child] = true;
+                    }
+                }
+            }
+        }
+
+        $selected = $requested + $bundled;
+        $dependencies = [];
+        foreach (array_keys($selected) as $name) {
             foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
                 $dependencies[$dependency] = true;
             }
         }
 
         $written = false;
-        foreach (array_keys($dependencies + $requested) as $name) {
+        foreach (array_keys($dependencies + $selected) as $name) {
             $name = (string) $name;
-            $path = $directory.'/'.$name.'.blade.php';
+            $source = $sources[$name] ?? $name;
+            $path = self::destination($files, $directory, $name, $source);
 
-            if (! isset($requested[$name])) {
-                if ($files->isFile($path)) {
-                    continue;
-                }
+            if (! isset($requested[$name]) && $files->isFile($path) && (! isset($bundled[$name]) || ! $this->option('force'))) {
+                continue;
+            }
+
+            if (! isset($selected[$name])) {
                 $this->components->info("[{$name}] is required by the requested components.");
             }
 
             foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
-                if (! $files->isFile($directory.'/'.$dependency.'.blade.php')) {
+                if (! $files->isFile(self::destination($files, $directory, $dependency, $sources[$dependency]))) {
                     $this->components->error("Cannot add [{$name}] without its [{$dependency}] component.");
                     $status = self::FAILURE;
 
@@ -104,7 +122,7 @@ class AddCommand extends Command
                 }
             }
 
-            if ($this->add($files, $name, $path) !== self::SUCCESS) {
+            if ($this->add($files, $name, $source, $path, array_keys($sources)) !== self::SUCCESS) {
                 $status = self::FAILURE;
             } else {
                 $written = true;
@@ -122,13 +140,14 @@ class AddCommand extends Command
         return $status;
     }
 
-    private function add(Filesystem $files, string $name, string $path): int
+    /** @param list<string> $available */
+    private function add(Filesystem $files, string $name, string $source, string $path, array $available): int
     {
-        $source = self::kit().'/'.$name.'.blade.php';
+        $source = self::kit().'/'.$source.'.blade.php';
 
         if (! $files->isFile($source)) {
             $this->components->error("Kit component [{$name}] does not exist.");
-            $this->line('Available: '.OutputFormatter::escape(implode(', ', self::available($files))));
+            $this->line('Available: '.OutputFormatter::escape(implode(', ', $available)));
 
             return self::FAILURE;
         }
@@ -202,22 +221,43 @@ class AddCommand extends Command
     }
 
     /**
-     * Names of every kit component, e.g. `button` or `forms/input`.
+     * Component names mapped to their kit file paths without the Blade extension.
      *
-     * @return list<string>
+     * @return array<string, string>
      */
-    private static function available(Filesystem $files): array
+    private static function sources(Filesystem $files): array
     {
-        $available = [];
+        $sources = [];
 
         foreach ($files->allFiles(self::kit()) as $file) {
             if (str_ends_with($file->getFilename(), '.blade.php')) {
-                $available[] = substr(str_replace('\\', '/', $file->getRelativePathname()), 0, -10);
+                $source = substr(str_replace('\\', '/', $file->getRelativePathname()), 0, -10);
+                $sources[Str::replaceEnd('/index', '', $source)] = $source;
             }
         }
 
-        sort($available);
+        ksort($sources);
 
-        return $available;
+        return $sources;
+    }
+
+    private static function destination(Filesystem $files, string $directory, string $name, string $source): string
+    {
+        $path = $directory.'/'.$source.'.blade.php';
+
+        if ($source === $name) {
+            return $path;
+        }
+
+        // Follow Blade's lookup order so installs and updates use the effective copy.
+        $flat = $directory.'/'.$name.'.blade.php';
+
+        if ($files->exists($flat)) {
+            return $flat;
+        }
+
+        $repeated = $directory.'/'.$name.'/'.basename($name).'.blade.php';
+
+        return ! $files->exists($path) && $files->isFile($repeated) ? $repeated : $path;
     }
 }
