@@ -29,10 +29,10 @@ Use the rules and snippets to design the component for the host application. Sni
 ## Design from call sites
 
 1. **Write the calls first.** Sketch the default, one actual variation and the hardest real use. When editing an existing component, read its usages first. Keep only the props, slots and target overrides those calls require or the public API already promises. A request for a button, switch and input does not imply a new palette, extra options, a component family directory or a JavaScript API.
-2. **Choose the HTML and attribute owners.** Identify which tag receives `id`, `name`, `wire:model`, `aria-*` and events before styling. Figure out where the caller's `class` belongs and which internal parts need scoped overrides. On a field, `name` and `wire:model` belong to the control, while layout classes can belong to the wrapper. Check the rendered result when either tag is optional.
-3. **Choose one source for each state.** Use native HTML and CSS states for things the browser already tracks, such as `disabled`, `checked` and `focus-visible`. Use a Blade prop for server state that selects classes or markup. Add client state only for interactions that need it, using the host app's JavaScript conventions. Derive classes, ARIA and visibility from that same source. A busy action should keep its accessible name and stable dimensions while blocking interaction where required.
+2. **Choose the attribute owners.** Decide which target receives the caller's bag and which parts accept scoped overrides. If a form component has a separate wrapper, pass control bindings to the control and let a named target accept wrapper classes.
+3. **Choose one source for each state.** Use native CSS states where the browser already tracks the value. Use a Blade prop for choices that select classes or markup on the server. Use the host app's JavaScript conventions for client-owned choices.
 4. **Describe what must stay the same.** Changing `size` should preserve treatment, changing one target's option should preserve its siblings, and adding a slot should preserve root attributes. Give each set of related styles one place to live. If a compound condition enumerates every possible value of an option, simplify the rule to the condition that actually changes the result.
-5. **Prove the contract in rendered HTML.** Check the default, the most meaningful combination and one override or omitted part. Inspect where attributes landed, what tag rendered and what content is present. A positive class assertion alone can pass while the class is on the wrong element or the component has lost its label, click behavior or form binding. For a live native state, test the interaction in the browser as well as the initial Blade render.
+5. **Prove the contract in rendered HTML.** Check the default, a combination and an override or omitted part using the verification checklist below. For interactive state, exercise the transition in the browser.
 
 ## Structure a component
 
@@ -65,7 +65,7 @@ resources/views/
       control-sizes.blade.php         # @include('partials.form.control-sizes')
 ```
 
-- `field/index.blade.php` owns the wrapper, binds the label's `for` to the control ID and supplies `-description` and `-error` IDs to the relevant children when they render. The checkout `<select>` owns `name`, `wire:model` and the ARIA references. Its accessible description references the error only when there is a message.
+- `field/index.blade.php` owns the wrapper and coordinates the label, hint and error parts. The checkout view supplies the control and its form bindings.
 - Start with one Blade file, as with `form/submit.blade.php`. The number of targets or style rules does not determine the file layout. Keep a switch's control, track and thumb in `switch.blade.php` while they form one template. When the component has multiple Blade subcomponents worth extracting, put them beside `index.blade.php`. The public tag stays `<x-form.field>` and a child uses `<x-form.field.label>`. With prefix `ui`, use `<x-ui::form.field>` and `<x-ui::form.field.label>` in both the page and the parent.
 - Keep the public inputs and styles that coordinate several parts in the parent. Pass the resolved attributes to a child with `<x-form.field.label @attributes('label')>`.
 - Place a shared partial under `resources/views/partials/<area>/`, using the area that owns the shared behavior. For example, `partials/form/control-sizes.blade.php` serves form controls, while `partials/navigation/item-states.blade.php` can serve sidebar and mobile navigation items. Keep a partial used by only one feature in that feature's view folder, such as `checkout/partials/delivery-summary.blade.php`. Follow existing project conventions and use the matching literal include name.
@@ -115,13 +115,14 @@ Use a compound for an individual intersection. A flag can be a condition even wh
 - Booleans map to keys `'true'` and `'false'`. Use a bare attribute for true or `:busy="$saving"` for a real boolean. A prop with a boolean default also converts exact string values `"true"` and `"false"` to booleans in its template. Backed enums resolve by value, unit enums by case name, numbers and `Stringable` values by their string representation.
 - Classes accept a string, a list, or a Blade-style conditional array such as `['inline-flex', 'animate-pulse' => $busy]`. A `'*'` key adds classes for every choice, including an unset one. Prefer `@base` for unconditional styles. Unset or unknown choices add no value-specific classes in normal mode.
 - `@variant(map)` is shorthand for `@option('variant', map)`. Example local option: `@option('density', ['normal' => [], 'compact' => 'gap-1'])`. Build one ordinary map per option and target. A later map declaration for the same pair replaces the previous map. Repeated `@base` declarations accumulate.
+- Match the option name across caller input, prop defaults and its declaration. A shortcut directive always reads the option it is named for. When renaming an option, update the map, conditions and usages together. Check the effective defaults on a call that omits all option props.
 - A compound matches **all** listed conditions. A list of expected values means **any** within that condition. Conditions can read plain props without a class map. Use `@props` for compound-only inputs you want Blade to consume, such as a boolean `busy` flag. Use a boolean option map when both states have styles or the flag needs a generated `data-*` hook.
 - Declared option maps consume that option's attribute on every rendered target. For a native input `size="20"`, use a visual option such as `@option('scale', ...)` and let the native `size` pass through.
 
 ### Attribute precedence
 
 - Class order is `@base` → element-local `class` → option maps in declaration order → matching compounds and conditional cases → `merge: ['class' => …]` → caller class for the element. Malevich keeps the first occurrence of each token before passing the result to the class merger and omits an empty `class` attribute. If `px-4` is in the base and the caller repeats it, it keeps its original position. Put mutually exclusive utilities such as padding in the same option map to avoid relying on class order for them.
-- `merge:` sets defaults. Caller attributes win and `class` joins the class list. `override:` enforces ordinary attributes. `null` skips the override, `false` omits the attribute, and `true` renders a boolean attribute. Use strings `'true'` and `'false'` for ARIA values. `override: ['class' => …]` throws.
+- `merge:` sets defaults. Caller attributes win and `class` joins the class list. `override:` enforces ordinary attributes. `null` skips the override, `false` omits the attribute, and `true` renders a boolean attribute. `override: ['class' => …]` throws.
 - When the template owns an attribute, put it in `merge:` or `override:` if callers may also supply it. For example, use `@attributes(merge: ['type' => 'button'])` so a caller can request `type="submit"` and the output has one `type`. PHP values in `merge:` and `override:` are escaped as attribute text. Use normal Blade slots and escaped echoes for content.
 - On a plain HTML tag, use `class="flex {{ $extra }}"` or `@attributes(class: $classes)` for element-local classes. Use one form. Inline `class` supports literal text and escaped `{{ }}`. Pass a computed string via `class:` when the logic would require Blade directives or raw echoes inside the attribute.
 - Use one attribute renderer per tag. `@attributes` already renders `class` and forwards the applicable bag, so adding `{{ $attributes }}`, `$attributes->class(...)` or `@class(...)` on that tag can duplicate attributes. Reusing the root target on different tags also forwards root attributes such as `id` and `wire:click` to each tag. Give inner elements their own targets.
@@ -131,7 +132,7 @@ Use a compound for an individual intersection. A flag can be a condition even wh
 
 ### Server validation
 
-Use one boolean map for both appearances of the same field. Declare the prop with a boolean default, derive `aria-invalid` from that same value, and place the attribute on the control.
+Use one boolean map for both appearances of the same field and declare the prop with a boolean default.
 
 ```blade
 @option('invalid', [
@@ -140,14 +141,13 @@ Use one boolean map for both appearances of the same field. Declare the prop wit
 ])
 ```
 
-- In the control's `@attributes`, use `override: ['aria-invalid' => $invalid ? 'true' : 'false']` when this prop owns validation state. Use `merge: ['type' => 'text']` when the caller can select the native input type. For example, a billing form can provide `type="email"` and its own server validation result.
-- Keep `id`, `name`, `value`, event bindings and arbitrary `aria-*`, `data-*` and `wire:*` on the control. Choose a visual name such as `scale` when native `size` must remain available. On a field wrapper, use a named target for layout styles and route the control's bag explicitly.
+Use `merge: ['type' => 'text']` when the caller can select the input type. Choose a visual option such as `scale` when native `size` must remain available.
 
 ### Live toggle
 
-- Use a native checkbox inside an associated label. `role="switch"` exposes switch semantics when the control represents an on/off setting. Provide text or an accessible name. Let the browser own the live checked state. Set native `checked` and `disabled` from props for the initial render.
-- For a track and thumb after the input, declare their live styles with CSS peer selectors. The targets need their own render calls. Tailwind's peer selectors require the checkbox to come before its affected siblings.
-- Use native `disabled` for behavior. Keep the focus-visible indicator visible on the track if the checkbox is visually hidden. Avoid a parallel `variant="on"` or a server-only class map for the live checked state.
+- Set native `checked` and `disabled` from props for the initial render. Let the browser own subsequent checked changes.
+- For a track and thumb that use `peer-checked:`, render the checkbox and both targets as siblings under the same parent, with the checkbox first. A descendant of the track is not a sibling of the checkbox. The targets each need their own render calls.
+- Avoid a parallel `variant="on"` or a server-only class map for the live checked state.
 
 ```blade
 @base('control', 'peer sr-only')
@@ -207,8 +207,8 @@ For caller input such as `text:value.uppercase.limit[24]="Payment reference"`, d
 Use normal HTML for a fixed semantic root. For a polymorphic root, choose the unstyled primitive and forward the resolved attributes, for example `<x-malevich::primitive :as="$as" @attributes('action', slot: $attributes)>`.
 
 - The unstyled primitive uses `as`, or defaults to `a` with `href` and `div` otherwise. `as="button"` with `href` becomes `a`. An explicit `as="span"` stays `span`. Buttons default to `type="button"` and `_blank` anchors default to `rel="noopener noreferrer"`.
-- `disabled` adds `data-disabled` and uses native `disabled` where supported. Other tags default to `aria-disabled="true"` and `tabindex="-1"`. A disabled anchor drops `href`. Style `data-disabled` for both buttons and links. Keep action handlers consistent with the disabled state.
-- The primitive renders void elements such as `img` without slot content, validates tag names and rejects tags like `script`, `style` and `iframe`. Choose `as` and URLs from the app's normal trusted inputs.
+- `disabled` adds `data-disabled` and uses native `disabled` where supported. Other tags default to `aria-disabled="true"` and `tabindex="-1"`. A disabled anchor drops `href`. Style `data-disabled` for both buttons and links.
+- The primitive renders void elements such as `img` without slot content, validates tag names and rejects tags like `script`, `style` and `iframe`.
 - Forward `href`, `target`, `disabled` and `type` via `@attributes`. If the wrapper declares `disabled` to use it in styling logic, forward it explicitly with `:disabled="$disabled"`. Apply the same rule to every prop the child needs.
 - Compose with your own components using `<x-symbol @attributes('icon') />`. The resolved attributes reach the child as normal Blade inputs. Have the child render its attribute bag. Pass any child option consumed by the wrapper explicitly.
 
@@ -245,6 +245,7 @@ Use directives for normal markup. Use `Malevich\Element` when PHP needs the reso
 ## Client-side state
 
 - Use native CSS state for native controls. For server-owned choices, bind props and let Livewire rerender. For a browser-owned choice, toggle a data attribute or use a server-prepared class map. Choose the app's existing JavaScript tools.
+- Server-rendered option classes change when Blade rerenders. For state that must change before a response arrives, use native state or the app's client hooks.
 - For a CSS hook, declare full utilities such as `data-[tone=info]:bg-sky-100` and `data-[tone=danger]:bg-red-100`. Change the attribute with `element.dataset.tone = 'danger'` in plain JavaScript or `x-bind:data-tone="tone"` in Alpine.
 - Enable `data_attributes` to expose resolved server options on the configured default target. Examples are `data-component="ui::forms.input"` and `data-variant="info"`. `'true'` becomes a presence attribute and `'false'` or `null` is omitted. Explicit attributes win. Use `group-data-[variant=info]:text-sky-800` on children of a `group` or a plain CSS selector.
 - `classesFor('variant')` returns `[value => resolved class string]` including base classes, other choices, compounds, caller classes and class merging. It knows values declared on other targets and in compounds. Pass explicit values to limit the result. To generate a named target's classes, start with `->for('icon')`.
@@ -308,4 +309,7 @@ $view->assertSeeClasses($expectedClasses)
     ->assertDontSeeClasses($inactiveClasses);
 ```
 
-Class assertions work on Blade test views, test components and HTTP responses. The expected classes must occur together on one element in any order. For target-specific tests, also assert the rendered tag or query the element by a stable selector. Exercise the default, each public option, compound matches, caller overrides, attribute forwarding and semantic states that the component exposes.
+Class assertions work on Blade test views, test components and HTTP responses. The expected classes must occur together on one element in any order. For target-specific tests, query that element by a stable selector.
+
+- Render the default call, an explicit option, an interaction of options and a caller override. When a visual option was renamed to preserve a native HTML attribute, pass both in one call under strict mode. Assert that the style applies and the native attribute reaches the intended element.
+- Check the actual DOM relationship behind a CSS selector. Confirm sibling selectors use nodes with the same parent and the required order, and ancestor selectors have the expected ancestor. In the browser, verify the state change and inspect the resulting style on the correct element.
