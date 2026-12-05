@@ -29,10 +29,12 @@ The repository playground registers this directory automatically and defines the
 | Prop | Values | Default |
 | --- | --- | --- |
 | `variant` | `solid`, `soft`, `surface`, `elevated`, `outline`, `ghost`, `link` | `solid` |
-| `color` | `primary`, `secondary`, `accent`, `neutral`, `contrast`, `success`, `warning`, `danger`, `info` | `primary` |
+| `color` | `primary`, `secondary`, `accent`, `contrast`, `success`, `warning`, `danger`, `info` | `primary` |
 | `size` | `xs`, `sm`, `md`, `lg`, `xl` | `md` |
 | `radius` | `brand`, `none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `full`, `squircle` | `brand` |
 | `inset` | boolean; compensate horizontal padding for text buttons with `ghost` or `link` treatment | `false` |
+| `bevel` | boolean; give the button raised edges and a pressed appearance | `false` |
+| `gloss` | boolean; add a glossy gradient over the button's background | `false` |
 | `block` | boolean; stretch the button to the full width of its container | `false` |
 | `square` | boolean; force a square icon button on or off, detected from the default slot when omitted | `null` |
 | `loading` | boolean | `false` |
@@ -105,6 +107,23 @@ Loading disables keyboard activation and navigation as well as pointer interacti
 
 `elevated` keeps the same white background for every color; on dark themes it is a translucent white (`bg-white/5`), so it reads as raised on any dark surface.
 
+### Beveled edges and gloss
+
+```blade
+<x-button color="secondary" bevel>Cancel</x-button>
+<x-button color="contrast" bevel gloss>Continue</x-button>
+```
+
+`bevel` adds depth at the edges and gives the button a recessed appearance when pressed. `gloss` adds a translucent gradient. Use the flags independently or together with any color. Each treatment sets the intensity.
+
+| Variant | `bevel` | `gloss` |
+| --- | --- | --- |
+| `solid` | Pronounced beveled edge | Distinct retro highlight |
+| `soft` | Fine shadow along the bottom edge | A diffuse highlight inside the fill |
+| `surface`, `elevated` | Fine rim and softer pressed shadow | Smooth, subtle gradient |
+| `outline` | Faint inner edge | Faint gradient on hover or keyboard focus |
+| `ghost`, `link` | Flat at rest and during interaction | Transparent at rest, with the variant's usual interaction styles |
+
 ### Colors
 
 Variant and color are independent. Colors describe semantic roles:
@@ -112,10 +131,9 @@ Variant and color are independent. Colors describe semantic roles:
 | Role | Tailwind color scale | Purpose |
 | --- | --- | --- |
 | `primary` | `primary` | main action |
-| `secondary` | `secondary` | supporting action |
+| `secondary` | `gray` | supporting action with a light gray solid fill in light mode and a dark gray fill in dark mode |
 | `accent` | `accent` | optional accent distinct from the main brand action |
-| `neutral` | `gray` | monochrome; solid is light on light themes and dark on dark themes |
-| `contrast` | `gray` | contrasting monochrome; solid is dark on light themes and light on dark themes |
+| `contrast` | black and white | high-emphasis monochrome action with a black solid fill in light mode and a white fill in dark mode |
 | `success` | `success` | positive result |
 | `warning` | `warning` | caution |
 | `danger` | `danger` | destructive action |
@@ -125,13 +143,13 @@ Variant and color are independent. Colors describe semantic roles:
 
 With the default [theme tokens](#theme-tokens), every text color has at least 4.5:1 contrast with its background (WCAG AA) on white, `gray-950` and `gray-900` pages, in every treatment and on hover, with one deliberate exception: the orange `primary`. White on `orange-600` is 3.58:1 and `primary-700` text on the `primary-200` hover of `soft` is 3.84:1. That meets the 3:1 for large text and UI components, not AA for button-sized text; the brighter orange was chosen over the deeper `700`. Focus outlines have at least 3:1 against the page. That is why the shades differ per role:
 
-- `solid`: brand roles and `danger` use `600`; `success` and `info` are light hues, so they need `700` to carry white text. `warning` is `400` yellow with dark `warning-950` text.
-- Text of every other treatment: `700` for the brand roles, `800` for the statuses, `300` on dark themes.
+- `solid`: `primary`, `accent` and `danger` use `600`; `success` and `info` use `700` to carry white text. `warning` uses `400` yellow with dark `warning-950` text.
+- Text of every other treatment uses `700` for `primary` and `accent`, `800` for the statuses, and `300` in dark mode. The monochrome pair has its own theme-aware text colors.
 - Dark themes: `soft`, `surface` and the hover of `outline` and `ghost` use a translucent tint (`bg-success-400/15`) instead of a dark shade, so they stay visible on any dark surface, not only on pure `gray-950`.
 
 If you point a role at another color in `vendor/malevich.css`, check its contrast: a lighter hue may need the next darker shade. For full AA with an orange `primary`, change its solid case to `bg-primary-700 text-white hover:bg-primary-800` and its text to `text-primary-800`, as the statuses do.
 
-The component uses your application's named Tailwind color scales: for example, `bg-primary-600`, `text-danger-800` and `border-success-300`. Define the seven semantic scales in your Tailwind theme, including the shades used by the component. `neutral` and `contrast` both use `gray-*` utilities. Backgrounds, text, borders, hover and focus styles all use the same named scales; the component does not assign them to built-in hues.
+The component uses your application's named Tailwind color scales, including `primary`, `accent`, `success`, `warning`, `danger` and `info`. The button's `secondary` role uses `gray-*` utilities. `contrast` uses black and white, with a gray hover fill for the solid variant.
 
 #### Theme tokens
 
@@ -161,11 +179,11 @@ The published `resources/css/vendor/malevich.css` is yours: point each role at y
 Without these tokens the button renders without colors or rounded corners: Tailwind silently skips utilities such as `bg-primary-600` it has no theme value for.
 
 ```blade
-<x-button color="neutral">Cancel</x-button>
+<x-button color="secondary">Cancel</x-button>
 <x-button color="contrast">Continue</x-button>
 ```
 
-`contrast` has its own styling for every variant. `solid` reverses the theme's surface brightness; `soft` uses a translucent dark tint on light themes and a light tint on dark themes. `outline` uses a stronger border, while `ghost` and `link` use stronger foreground colors. Soft, outline and ghost treatments also have their own theme-aware hover colors. Text remains readable against each treatment's background.
+Use `secondary` in existing buttons that declare `color="neutral"`. Pair `secondary` with `contrast` for two monochrome actions at different levels of emphasis. The `soft` and `surface` contrast variants use a translucent black or white tint. `outline` uses a black or white border, and transparent variants use theme-aware black or white text.
 
 Customize a color's literal classes in the `@cases('color', [...], when: ['variant' => ...])` block of its treatment and its focus outline in `@color`. Each treatment has one block: solid, soft, surface and outline backgrounds and borders, the text color of every treatment but solid, and the hover tint of outline and ghost. `elevated` is the same for every color, so its classes live in `@variant`. Sizes use `@cases('size', ...)`: each size groups the root's dimensions and padding with the content, loading, leading, trailing and spinner classes. Each target still resolves its own size independently. No custom CSS variables, inline styles or generated class names are used.
 

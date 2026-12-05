@@ -9,6 +9,8 @@
     'radius' => 'brand',
 
     'inset' => false,
+    'bevel' => false,
+    'gloss' => false,
     'block' => false,
     'square' => null,
 
@@ -136,19 +138,15 @@
     'xl' => ['-mx-6' => ! $square],
 ], when: ['inset' => true, 'variant' => ['ghost', 'link']])
 
-{{-- Colors: rows are [light, dark]. All text passes WCAG AA except the orange primary-600 (3.58:1). --}}
+{{-- Colors: light and dark states --}}
 
 {{-- Focus ring --}}
 @color([
     'primary' => ['focus-visible:outline-primary-600', 'dark:focus-visible:outline-primary-300'],
-    'secondary' => [
-        'focus-visible:outline-secondary-600',
-        'dark:focus-visible:outline-secondary-300',
-    ],
+    'secondary' => ['focus-visible:outline-gray-600', 'dark:focus-visible:outline-gray-300'],
     'accent' => ['focus-visible:outline-accent-600', 'dark:focus-visible:outline-accent-300'],
 
-    'neutral' => ['focus-visible:outline-gray-600', 'dark:focus-visible:outline-gray-300'],
-    'contrast' => ['focus-visible:outline-gray-950', 'dark:focus-visible:outline-gray-100'],
+    'contrast' => ['focus-visible:outline-black', 'dark:focus-visible:outline-white'],
 
     'success' => ['focus-visible:outline-success-600', 'dark:focus-visible:outline-success-300'],
     'warning' => ['focus-visible:outline-warning-600', 'dark:focus-visible:outline-warning-300'],
@@ -159,20 +157,18 @@
 {{-- Solid --}}
 @cases('color', [
     'primary' => ['bg-primary-600 hover:bg-primary-700', 'text-white'],
-    'secondary' => ['bg-secondary-600 hover:bg-secondary-700', 'text-white'],
-    'accent' => ['bg-accent-600 hover:bg-accent-700', 'text-white'],
-
-    'neutral' => [
+    'secondary' => [
         'bg-gray-100 hover:bg-gray-200',
         'text-gray-950',
         'dark:bg-gray-800 dark:hover:bg-gray-700',
         'dark:text-gray-100',
     ],
+    'accent' => ['bg-accent-600 hover:bg-accent-700', 'text-white'],
     'contrast' => [
-        'bg-gray-950 hover:bg-gray-800',
+        'bg-black hover:bg-gray-800',
         'text-white',
-        'dark:bg-gray-100 dark:hover:bg-gray-300',
-        'dark:text-gray-950',
+        'dark:bg-white dark:hover:bg-gray-200',
+        'dark:text-black',
     ],
 
     'success' => ['bg-success-700 hover:bg-success-800', 'text-white'],
@@ -188,21 +184,17 @@
         'dark:bg-primary-400/15 dark:hover:bg-primary-400/25',
     ],
     'secondary' => [
-        'bg-secondary-100 hover:bg-secondary-200',
-        'dark:bg-secondary-400/15 dark:hover:bg-secondary-400/25',
+        'bg-gray-950/5 hover:bg-gray-950/10',
+        'dark:bg-gray-400/15 dark:hover:bg-gray-400/25',
     ],
     'accent' => [
         'bg-accent-100 hover:bg-accent-200',
         'dark:bg-accent-400/15 dark:hover:bg-accent-400/25',
     ],
 
-    'neutral' => [
-        'bg-gray-950/5 hover:bg-gray-950/10',
-        'dark:bg-gray-400/15 dark:hover:bg-gray-400/25',
-    ],
     'contrast' => [
-        'bg-gray-950/10 hover:bg-gray-950/15',
-        'dark:bg-gray-100/15 dark:hover:bg-gray-100/20',
+        'bg-black/10 hover:bg-black/15',
+        'dark:bg-white/15 dark:hover:bg-white/20',
     ],
 
     'success' => [
@@ -230,21 +222,17 @@
         'dark:bg-primary-400/10 dark:hover:bg-primary-400/20 dark:border-primary-400/25',
     ],
     'secondary' => [
-        'bg-secondary-50 hover:bg-secondary-100 border-secondary-200',
-        'dark:bg-secondary-400/10 dark:hover:bg-secondary-400/20 dark:border-secondary-400/25',
+        'bg-gray-50 hover:bg-gray-100 border-gray-200',
+        'dark:bg-gray-400/10 dark:hover:bg-gray-400/20 dark:border-gray-400/25',
     ],
     'accent' => [
         'bg-accent-50 hover:bg-accent-100 border-accent-200',
         'dark:bg-accent-400/10 dark:hover:bg-accent-400/20 dark:border-accent-400/25',
     ],
 
-    'neutral' => [
-        'bg-gray-50 hover:bg-gray-100 border-gray-200',
-        'dark:bg-gray-400/10 dark:hover:bg-gray-400/20 dark:border-gray-400/25',
-    ],
     'contrast' => [
-        'bg-gray-950/5 hover:bg-gray-950/10 border-gray-950/30',
-        'dark:bg-gray-100/10 dark:hover:bg-gray-100/20 dark:border-gray-100/30',
+        'bg-black/5 hover:bg-black/10 border-black/30',
+        'dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/30',
     ],
 
     'success' => [
@@ -268,11 +256,10 @@
 {{-- Outline --}}
 @cases('color', [
     'primary' => ['border-primary-300', 'dark:border-primary-700'],
-    'secondary' => ['border-secondary-300', 'dark:border-secondary-700'],
+    'secondary' => ['border-gray-300', 'dark:border-gray-700'],
     'accent' => ['border-accent-300', 'dark:border-accent-700'],
 
-    'neutral' => ['border-gray-300', 'dark:border-gray-700'],
-    'contrast' => ['border-gray-950', 'dark:border-gray-100'],
+    'contrast' => ['border-black', 'dark:border-white'],
 
     'success' => ['border-success-300', 'dark:border-success-700'],
     'warning' => ['border-warning-300', 'dark:border-warning-700'],
@@ -283,11 +270,10 @@
 {{-- Hover tint for outline and ghost --}}
 @cases('color', [
     'primary' => ['hover:bg-primary-50', 'dark:hover:bg-primary-400/15'],
-    'secondary' => ['hover:bg-secondary-50', 'dark:hover:bg-secondary-400/15'],
+    'secondary' => ['hover:bg-gray-950/5', 'dark:hover:bg-gray-400/15'],
     'accent' => ['hover:bg-accent-50', 'dark:hover:bg-accent-400/15'],
 
-    'neutral' => ['hover:bg-gray-950/5', 'dark:hover:bg-gray-400/15'],
-    'contrast' => ['hover:bg-gray-950/10', 'dark:hover:bg-gray-100/15'],
+    'contrast' => ['hover:bg-black/10', 'dark:hover:bg-white/15'],
 
     'success' => ['hover:bg-success-50', 'dark:hover:bg-success-400/15'],
     'warning' => ['hover:bg-warning-50', 'dark:hover:bg-warning-400/15'],
@@ -298,17 +284,55 @@
 {{-- Text for every treatment but solid --}}
 @cases('color', [
     'primary' => ['text-primary-700', 'dark:text-primary-300'],
-    'secondary' => ['text-secondary-700', 'dark:text-secondary-300'],
+    'secondary' => ['text-gray-800', 'dark:text-gray-200'],
     'accent' => ['text-accent-700', 'dark:text-accent-300'],
 
-    'neutral' => ['text-gray-800', 'dark:text-gray-200'],
-    'contrast' => ['text-gray-950', 'dark:text-gray-50'],
+    'contrast' => ['text-black', 'dark:text-white'],
 
     'success' => ['text-success-800', 'dark:text-success-300'],
     'warning' => ['text-warning-800', 'dark:text-warning-300'],
     'danger' => ['text-danger-800', 'dark:text-danger-300'],
     'info' => ['text-info-800', 'dark:text-info-300'],
 ], when: ['variant' => ['soft', 'surface', 'elevated', 'outline', 'ghost', 'link']])
+
+{{-- Keep the rim inside the border and let elevated buttons retain their outer shadow. --}}
+@compound(['bevel' => true, 'variant' => ['solid', 'soft', 'surface', 'elevated', 'outline']],
+    'before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit]')
+
+@compound(['bevel' => true, 'variant' => 'solid'], [
+    'before:shadow-[inset_0_1px_0_#ffffff80,inset_0_-2px_0_#00000040]',
+    'active:before:shadow-[inset_0_2px_4px_#00000059,inset_0_-1px_0_#ffffff40]',
+])
+
+@compound(['bevel' => true, 'variant' => 'soft'], [
+    'before:shadow-[inset_0_-1px_0_#00000026]',
+    'active:before:shadow-[inset_0_1px_3px_#00000033]',
+])
+
+@compound(['bevel' => true, 'variant' => ['surface', 'elevated']], [
+    'before:shadow-[inset_0_1px_0_#ffffff40,inset_0_-1px_0_#00000026]',
+    'active:before:shadow-[inset_0_1px_3px_#00000033,inset_0_-1px_0_#ffffff26]',
+])
+
+@compound(['bevel' => true, 'variant' => 'outline'], [
+    'before:shadow-[inset_0_1px_0_#ffffff26,inset_0_-1px_0_#00000019]',
+    'active:before:shadow-[inset_0_1px_2px_#00000026,inset_0_-1px_0_#ffffff19]',
+])
+
+@compound(['gloss' => true, 'variant' => 'solid'],
+    'bg-[linear-gradient(to_bottom,#ffffff2e,#ffffff0d_49%,#0000000d_50%,#00000026)]')
+
+{{-- Start the soft sheen inside the fill so the upper edge stays even. --}}
+@compound(['gloss' => true, 'variant' => 'soft'],
+    'bg-clip-padding bg-[linear-gradient(to_bottom,transparent,#ffffff1a_24%,transparent_56%,#0000000d)]')
+
+@compound(['gloss' => true, 'variant' => ['surface', 'elevated']],
+    'bg-[linear-gradient(to_bottom,#ffffff26,transparent_45%,#00000012)]')
+
+@compound(['gloss' => true, 'variant' => 'outline'], [
+    'hover:bg-[linear-gradient(to_bottom,#ffffff1a,transparent_50%,#0000000d)]',
+    'focus-visible:bg-[linear-gradient(to_bottom,#ffffff1a,transparent_50%,#0000000d)]',
+])
 
 {{-- States --}}
 @compound(['block' => true], 'w-full')

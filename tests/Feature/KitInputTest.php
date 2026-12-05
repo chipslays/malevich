@@ -77,11 +77,11 @@ it('renders any markup in the leading and trailing slots', function () {
 
 describe('label, description and error', function () {
     it('links the label, description and error to the input', function () {
-        $html = $this->render('<x-kit::input id="email" name="email" label="Email" description="We never share it." error="Required." required class="mt-4" />');
+        $html = $this->render('<x-kit::input id="email" name="email" label="Email" description="We never share it." error="Required." required class="mt-4" aria-describedby="hint" />');
 
         expect($html)
             ->toContain('<label', 'for="email"', '>*</span>', 'id="email-description"', 'id="email-error"', 'We never share it.', 'Required.')
-            ->toContain('aria-describedby="email-description email-error"', 'aria-invalid="true"', ' required')
+            ->toContain('aria-describedby="hint email-description email-error"', 'aria-invalid="true"', ' required')
             ->toHaveClasses(['flex-col', 'mt-4']);
 
         expect(substr_count($html, 'mt-4'))->toBe(1);
@@ -112,6 +112,9 @@ describe('label, description and error', function () {
 
         expect($this->render('<x-kit::input name="user[email]" :error="false" />'))
             ->not->toContain('Invalid email.');
+
+        expect($this->render('<x-kit::field as="fieldset" for="email" name="user[email]"><input /></x-kit::field>'))
+            ->toContain('Invalid email.', 'data-invalid', 'aria-describedby="email-error"', 'id="email-error"');
     });
 
     it('accepts slots with markup', function () {

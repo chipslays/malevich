@@ -29,32 +29,13 @@
 {{-- State --}}
 
 @php
-    $filled = fn ($value) => $value instanceof \Illuminate\View\ComponentSlot
-        ? $value->hasActualContent()
-        : $value !== null && $value !== false && trim((string) $value) !== '';
-
-    // name="user[email]" is validated as user.email.
-    $name = $attributes->get('name');
-    $errorKey = $name ? rtrim(str_replace(['[]', '[', ']'], ['', '.', ''], $name), '.') : null;
-
-    if ($error === null && $errorKey && isset($errors) && $errors->has($errorKey)) {
-        $error = $errors->first($errorKey);
-    }
-
-    $hasLabel = $filled($label);
-    $hasDescription = $filled($description);
-    $hasErrorMessage = $error !== true && $filled($error);
-    $invalid = $invalid || $error === true || $hasErrorMessage;
-
-    $wrapped = $hasLabel || $hasDescription || $hasErrorMessage;
+    $field = new \Malevich\Support\FieldContent($label, $description, $error, $attributes->get('name'), $errors ?? null);
+    $invalid = $invalid || $field->invalid();
+    $wrapped = $field->hasLabel || $field->hasDescription || $field->hasErrorMessage;
 
     // Label, description and error point at the input by id; a bare input needs none.
     $id = $attributes->get('id') ?? ($wrapped ? 'input-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)) : null);
-    $describedBy = collect([
-        $attributes->get('aria-describedby'),
-        $hasDescription ? "{$id}-description" : null,
-        $hasErrorMessage ? "{$id}-error" : null,
-    ])->filter()->implode(' ') ?: null;
+    $describedBy = $field->describedBy($id, $attributes->get('aria-describedby'));
 
     // Like every input group: layout attributes style the outermost element, everything else reaches the input.
     $outerClass = (string) $attributes->get('class', '');
@@ -183,8 +164,7 @@
 @php $control = new \Illuminate\Support\HtmlString(ob_get_clean()); @endphp
 
 @if ($wrapped)
-    {{-- The field derives {id}-description and {id}-error from `for`; $describedBy above relies on it. --}}
-    <x-field :label="$label" :description="$description" :error="$error" :required="$required" :for="$id" :attributes="$outerAttributes">{{ $control }}</x-field>
+    <x-field :label="$label" :description="$description" :error="$field->error" :required="$required" :for="$id" :attributes="$outerAttributes">{{ $control }}</x-field>
 @else
     {{ $control }}
 @endif

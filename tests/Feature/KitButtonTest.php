@@ -14,10 +14,9 @@ it('renders every combination of button variant and color', function () {
     // [solid classes, soft classes, text color of the transparent treatments]
     $palette = [
         'primary' => [['bg-primary-600', 'text-white', 'hover:bg-primary-700'], ['bg-primary-100', 'dark:bg-primary-400/15'], 'text-primary-700'],
-        'secondary' => [['bg-secondary-600', 'text-white', 'hover:bg-secondary-700'], ['bg-secondary-100', 'dark:bg-secondary-400/15'], 'text-secondary-700'],
+        'secondary' => [['bg-gray-100', 'text-gray-950', 'dark:bg-gray-800'], ['bg-gray-950/5', 'dark:bg-gray-400/15'], 'text-gray-800'],
         'accent' => [['bg-accent-600', 'text-white', 'hover:bg-accent-700'], ['bg-accent-100', 'dark:bg-accent-400/15'], 'text-accent-700'],
-        'neutral' => [['bg-gray-100', 'text-gray-950', 'dark:bg-gray-800'], ['bg-gray-950/5', 'dark:bg-gray-400/15'], 'text-gray-800'],
-        'contrast' => [['bg-gray-950', 'text-white', 'dark:bg-gray-100'], ['bg-gray-950/10', 'dark:bg-gray-100/15'], 'text-gray-950'],
+        'contrast' => [['bg-black', 'text-white', 'dark:bg-white'], ['bg-black/10', 'dark:bg-white/15'], 'text-black'],
         'success' => [['bg-success-700', 'text-white', 'hover:bg-success-800'], ['bg-success-100', 'dark:bg-success-400/15'], 'text-success-800'],
         'warning' => [['bg-warning-400', 'text-warning-950', 'hover:bg-warning-500'], ['bg-warning-100', 'dark:bg-warning-400/15'], 'text-warning-800'],
         'danger' => [['bg-danger-600', 'text-white', 'hover:bg-danger-700'], ['bg-danger-100', 'dark:bg-danger-400/15'], 'text-danger-800'],
@@ -51,8 +50,8 @@ it('tints surface buttons with a border of their role', function (string $color,
         ->not->toContain('shadow-xs');
 })->with([
     'primary' => ['primary', ['bg-primary-50', 'border-primary-200', 'hover:bg-primary-100', 'dark:bg-primary-400/10', 'dark:border-primary-400/25', 'text-primary-700']],
-    'neutral' => ['neutral', ['bg-gray-50', 'border-gray-200', 'dark:bg-gray-400/10', 'text-gray-800']],
-    'contrast' => ['contrast', ['bg-gray-950/5', 'border-gray-950/30', 'dark:bg-gray-100/10', 'text-gray-950']],
+    'secondary' => ['secondary', ['bg-gray-50', 'border-gray-200', 'dark:bg-gray-400/10', 'text-gray-800']],
+    'contrast' => ['contrast', ['bg-black/5', 'border-black/30', 'dark:bg-white/10', 'text-black']],
     'danger' => ['danger', ['bg-danger-50', 'border-danger-200', 'dark:border-danger-400/25', 'text-danger-800']],
 ]);
 
@@ -63,28 +62,75 @@ it('raises elevated buttons on a neutral background with the text of their role'
         ->not->toContain('-50 hover:bg-'.$color);
 })->with([
     'primary' => ['primary', 'text-primary-700'],
-    'neutral' => ['neutral', 'text-gray-800'],
+    'secondary' => ['secondary', 'text-gray-800'],
     'success' => ['success', 'text-success-800'],
 ]);
 
 it('gives contrast its own theme-aware styles for every transparent treatment', function (string $variant, array $expected) {
     $html = $this->render('<x-kit::button color="contrast" :variant="$variant">Continue</x-kit::button>', compact('variant'));
 
-    expect($html)->toContain('text-gray-950 dark:text-gray-50', 'focus-visible:outline-gray-950 dark:focus-visible:outline-gray-100', ...$expected)
+    expect($html)->toContain('text-black dark:text-white', 'focus-visible:outline-black dark:focus-visible:outline-white', ...$expected)
         ->not->toContain('text-gray-800')->not->toContain('dark:text-gray-200')->not->toContain('border-gray-300');
 })->with([
-    'soft' => ['soft', ['bg-gray-950/10 hover:bg-gray-950/15', 'dark:bg-gray-100/15 dark:hover:bg-gray-100/20']],
-    'outline' => ['outline', ['border-gray-950 dark:border-gray-100', 'hover:bg-gray-950/10 dark:hover:bg-gray-100/15']],
-    'ghost' => ['ghost', ['bg-transparent', 'hover:bg-gray-950/10 dark:hover:bg-gray-100/15']],
+    'soft' => ['soft', ['bg-black/10 hover:bg-black/15', 'dark:bg-white/15 dark:hover:bg-white/20']],
+    'outline' => ['outline', ['border-black dark:border-white', 'hover:bg-black/10 dark:hover:bg-white/15']],
+    'ghost' => ['ghost', ['bg-transparent', 'hover:bg-black/10 dark:hover:bg-white/15']],
     'link' => ['link', ['bg-transparent', 'hover:underline']],
 ]);
 
 it('provides theme-matching and contrasting monochrome solid buttons', function () {
-    expect($this->render('<x-kit::button color="neutral">Cancel</x-kit::button>'))
+    expect($this->render('<x-kit::button color="secondary">Cancel</x-kit::button>'))
         ->toHaveClasses(['bg-gray-100', 'text-gray-950', 'hover:bg-gray-200', 'dark:bg-gray-800', 'dark:text-gray-100', 'dark:hover:bg-gray-700']);
 
     expect($this->render('<x-kit::button color="contrast">Continue</x-kit::button>'))
-        ->toHaveClasses(['bg-gray-950', 'text-white', 'hover:bg-gray-800', 'dark:bg-gray-100', 'dark:text-gray-950', 'dark:hover:bg-gray-300']);
+        ->toHaveClasses(['bg-black', 'text-white', 'hover:bg-gray-800', 'dark:bg-white', 'dark:text-black', 'dark:hover:bg-gray-200']);
+});
+
+it('adjusts bevel and gloss to the variant', function (string $variant, array $classes) {
+    expect($this->render('<x-kit::button :variant="$variant" bevel gloss>Continue</x-kit::button>', compact('variant')))
+        ->toHaveClasses($classes)
+        ->not->toContain(' bevel=', ' gloss=');
+})->with([
+    'solid' => ['solid', [
+        'before:shadow-[inset_0_1px_0_#ffffff80,inset_0_-2px_0_#00000040]',
+        'active:before:shadow-[inset_0_2px_4px_#00000059,inset_0_-1px_0_#ffffff40]',
+        'bg-[linear-gradient(to_bottom,#ffffff2e,#ffffff0d_49%,#0000000d_50%,#00000026)]',
+    ]],
+    'soft' => ['soft', [
+        'before:shadow-[inset_0_-1px_0_#00000026]',
+        'active:before:shadow-[inset_0_1px_3px_#00000033]',
+        'bg-clip-padding',
+        'bg-[linear-gradient(to_bottom,transparent,#ffffff1a_24%,transparent_56%,#0000000d)]',
+    ]],
+    'surface' => ['surface', [
+        'before:shadow-[inset_0_1px_0_#ffffff40,inset_0_-1px_0_#00000026]',
+        'bg-[linear-gradient(to_bottom,#ffffff26,transparent_45%,#00000012)]',
+    ]],
+    'elevated' => ['elevated', [
+        'shadow-xs',
+        'before:shadow-[inset_0_1px_0_#ffffff40,inset_0_-1px_0_#00000026]',
+        'bg-[linear-gradient(to_bottom,#ffffff26,transparent_45%,#00000012)]',
+    ]],
+    'outline' => ['outline', [
+        'before:shadow-[inset_0_1px_0_#ffffff26,inset_0_-1px_0_#00000019]',
+        'hover:bg-[linear-gradient(to_bottom,#ffffff1a,transparent_50%,#0000000d)]',
+        'focus-visible:bg-[linear-gradient(to_bottom,#ffffff1a,transparent_50%,#0000000d)]',
+    ]],
+]);
+
+it('keeps ghost and link treatments flat with both effects enabled', function (string $variant) {
+    expect($this->render('<x-kit::button :variant="$variant" bevel gloss>Continue</x-kit::button>', compact('variant')))
+        ->toHaveClasses('bg-transparent')
+        ->not->toContain('before:shadow-', 'bg-[linear-gradient(');
+})->with(['ghost', 'link']);
+
+it('keeps bevel and gloss independently opt-in', function () {
+    expect($this->render('<x-kit::button bevel gloss="false">Continue</x-kit::button>'))
+        ->toContain('before:shadow-[inset_')->not->toContain('bg-[linear-gradient(');
+    expect($this->render('<x-kit::button bevel="false" gloss>Continue</x-kit::button>'))
+        ->toContain('bg-[linear-gradient(')->not->toContain('before:shadow-[inset_');
+    expect($this->render('<x-kit::button>Continue</x-kit::button>'))
+        ->not->toContain('before:shadow-[inset_', 'bg-[linear-gradient(');
 });
 
 it('renders all sizes and radii and makes icon buttons square without horizontal padding', function () {
@@ -247,8 +293,10 @@ it('is discoverable in the playground with a working example', function () {
     $component = $playground->components()['kit::button'];
 
     expect($component['options']['variant'])->toBe(['solid', 'soft', 'surface', 'elevated', 'outline', 'ghost', 'link']);
-    expect($component['options']['color'])->toBe(['primary', 'secondary', 'accent', 'neutral', 'contrast', 'success', 'warning', 'danger', 'info']);
+    expect($component['options']['color'])->toBe(['primary', 'secondary', 'accent', 'contrast', 'success', 'warning', 'danger', 'info']);
     expect($component['options']['size'])->toBe(['xs', 'sm', 'md', 'lg', 'xl']);
+    expect($component['options']['bevel'])->toBe(['true']);
+    expect($component['options']['gloss'])->toBe(['true']);
     expect($component['options'])->not->toHaveKey('iconOnly');
     expect($playground->example($component['file']))->not->toBeNull();
     expect($playground->sheet('kit::button', $component)['default']->error)->toBeNull();
@@ -266,10 +314,10 @@ it('keeps ordinary padding when the label contains text wrapped in markup', func
         ->not->toContain('aspect-square');
 });
 
-it('rejects removed palette color names', function () {
-    expect(fn () => $this->render('<x-kit::button color="violet">Save</x-kit::button>'))
-        ->toThrow(ViewException::class, 'violet');
-});
+it('rejects removed palette color names', function (string $color) {
+    expect(fn () => $this->render('<x-kit::button :color="$color">Save</x-kit::button>', ['color' => $color]))
+        ->toThrow(ViewException::class, $color);
+})->with(['violet', 'neutral']);
 
 it('treats loading="false" and disabled="false" from the tag as off', function () {
     expect($this->render('<x-kit::button loading="false" disabled="false">Save</x-kit::button>'))

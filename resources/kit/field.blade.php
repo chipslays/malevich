@@ -21,20 +21,7 @@
 {{-- State --}}
 
 @php
-    $filled = fn ($value) => $value instanceof \Illuminate\View\ComponentSlot
-        ? $value->hasActualContent()
-        : $value !== null && $value !== false && trim((string) $value) !== '';
-
-    $errorKey = $name ? rtrim(str_replace(['[]', '[', ']'], ['', '.', ''], $name), '.') : null;
-
-    if ($error === null && $errorKey && isset($errors) && $errors->has($errorKey)) {
-        $error = $errors->first($errorKey);
-    }
-
-    $hasLabel = $filled($label);
-    $hasDescription = $filled($description);
-    $hasErrorMessage = $error !== true && $filled($error);
-
+    $field = new \Malevich\Support\FieldContent($label, $description, $error, $name, $errors ?? null);
     $group = $as === 'fieldset';
     $id = $for ?? 'field-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8));
 @endphp
@@ -49,8 +36,8 @@
 
 {{-- Markup --}}
 
-<x-malevich::primitive :as="$as" @attributes(merge: ['data-invalid' => $error === true || $hasErrorMessage ? '' : null, 'aria-describedby' => $group ? (collect([$hasDescription ? "{$id}-description" : null, $hasErrorMessage ? "{$id}-error" : null])->filter()->implode(' ') ?: null) : null])>
-    @if ($hasLabel)
+<x-malevich::primitive :as="$as" @attributes(merge: ['data-invalid' => $field->invalid() ? '' : null, 'aria-describedby' => $group ? $field->describedBy($id) : null])>
+    @if ($field->hasLabel)
         @if ($group)
             <legend @attributes('label')>
         @else
@@ -70,11 +57,11 @@
 
     {{ $slot }}
 
-    @if ($hasDescription)
-        <p @attributes('description', merge: ['id' => "{$id}-description"])>{{ $description }}</p>
+    @if ($field->hasDescription)
+        <p @attributes('description', merge: ['id' => $field->descriptionId($id)])>{{ $description }}</p>
     @endif
 
-    @if ($hasErrorMessage)
-        <p @attributes('error', merge: ['id' => "{$id}-error"])>{{ $error }}</p>
+    @if ($field->hasErrorMessage)
+        <p @attributes('error', merge: ['id' => $field->errorId($id)])>{{ $field->error }}</p>
     @endif
 </x-malevich::primitive>
