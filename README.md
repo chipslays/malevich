@@ -9,13 +9,15 @@
   <a href="https://github.com/chipslays/malevich/actions/workflows/php.yml"><img src="https://github.com/chipslays/malevich/actions/workflows/php.yml/badge.svg" alt="Tests"></a>
   <a href="https://packagist.org/packages/malevich/malevich"><img src="https://img.shields.io/packagist/php-v/malevich/malevich" alt="PHP version"></a>
   <a href="https://packagist.org/packages/malevich/malevich"><img src="https://img.shields.io/packagist/dt/malevich/malevich" alt="Downloads"></a>
+  <a href="llms.txt"><img src="https://img.shields.io/badge/AI%20cookbook-llms.txt-18181b" alt="AI cookbook (llms.txt)"></a>
 </p>
 
 <p align="center">
   <a href="docs/README.md"><b>Documentation</b></a> ·
   <a href="docs/01-getting-started.md">Getting started</a> ·
   <a href="docs/examples.md">Examples</a> ·
-  <a href="docs/cheat-sheet.md">Cheat sheet</a>
+  <a href="docs/cheat-sheet.md">Cheat sheet</a> ·
+  <a href="llms.txt">LLMs.txt</a>
 </p>
 
 ---
@@ -50,6 +52,14 @@ You write **which classes belong to which option**. Malevich picks the right one
 ```
 
 No ternaries, no `$attributes->class([...])` chains, no JavaScript, no build step. Works with Tailwind or any other CSS.
+
+## Building components with an AI coding assistant
+
+Give your assistant [llms.txt](llms.txt) before it creates or refactors a Malevich component. It covers component structure and formatting, named targets, class maps, attribute forwarding, and how to verify the rendered Blade output.
+
+If you installed Malevich with Composer, point the assistant to `vendor/malevich/malevich/llms.txt`.
+
+> Read `vendor/malevich/malevich/llms.txt`, then build a Blade component for the shipping country field. Follow this project's component conventions and verify that the rendered select receives its form attributes and validation state.
 
 ## Installation
 
