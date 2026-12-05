@@ -1,8 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\File;
 use Illuminate\View\ComponentAttributeBag;
 use Malevich\Malevich;
+use Malevich\Support\ComponentTagCompiler;
 use Malevich\Support\ScopedProps;
 
 it('maps scoped attributes to explicitly declared camel-case props', function () {
@@ -87,6 +89,58 @@ it('leaves literal props intact for subsequent Blade compilation hooks', functio
     Blade::compileString($template);
 
     expect($prepared)->toBe($template);
+});
+
+it('preserves ordinary props and renders literal Malevich names in an application view', function () {
+    $template = <<<'BLADE'
+        @props(['ready' => false])
+        <div title="@attributes">{{ $ready }}</div>
+        <script>const text = '<div @attributes>'; const size = "@size(['sm' => 'small'])";</script>
+        {{ "@base('literal')" }}
+        BLADE;
+    $prepared = null;
+    Blade::prepareStringsForCompilationUsing(function (string $source) use (&$prepared): string {
+        return $prepared = $source;
+    });
+
+    $html = $this->render($template, ['ready' => 'false']);
+
+    expect($prepared)->toBe($template)
+        ->and($html)->toContain('<div title="@attributes">false</div>', "const text = '<div @attributes>'", "const size = \"@size(['sm' => 'small'])\"", '@base(&#039;literal&#039;)')
+        ->and($this->render('<x-scoped-props icon:only="false" />'))->toContain('<b>false</b>');
+});
+
+it('ignores a component tag occurring inside an HTML attribute value', function () {
+    $template = '@props([])<div data-example="<x-example @attributes>"></div>';
+
+    expect(ScopedProps::compile($template))->toBe($template)
+        ->and(ComponentTagCompiler::compile($template))->toBe($template);
+});
+
+it('renders ordinary and Malevich components together from the application view cache', function () {
+    $path = sys_get_temp_dir().'/malevich-view-cache-'.uniqid();
+    File::ensureDirectoryExists($path.'/components');
+
+    try {
+        File::put($path.'/components/ordinary.blade.php', '@props(["ready" => false])<div title="@attributes">{{ $ready }}</div>');
+        File::put($path.'/components/styled.blade.php', '@props(["iconOnly" => false])@base("styled")<div @attributes>{{ $iconOnly ? "on" : "off" }}</div>');
+        File::put($path.'/page.blade.php', '<x-ordinary ready="false" /><x-styled icon:only="false" wire:click="save" />');
+        foreach (File::allFiles($path) as $file) {
+            touch($file->getPathname(), time() - 10);
+        }
+
+        config(['view.paths' => [$path]]);
+        app('view')->getFinder()->setPaths([$path]);
+
+        $this->artisan('view:cache')->assertSuccessful();
+
+        expect(Blade::isExpired(realpath($path.'/components/ordinary.blade.php')))->toBeFalse()
+            ->and(Blade::isExpired(realpath($path.'/components/styled.blade.php')))->toBeFalse()
+            ->and(Blade::isExpired(realpath($path.'/page.blade.php')))->toBeFalse()
+            ->and(view()->file(realpath($path.'/page.blade.php'))->render())->toContain('<div title="@attributes">false</div>', 'class="styled" wire:click="save">off</div>');
+    } finally {
+        File::deleteDirectory($path);
+    }
 });
 
 it('ignores Malevich directives in comments, verbatim blocks and escaped text', function () {

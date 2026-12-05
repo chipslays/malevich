@@ -9,6 +9,6 @@
     'disabled' => false,
 ])
 
-@php($primitive = new \Malevich\Primitive($attributes, $as, (bool) $disabled))
+@php($primitive = new \Malevich\Primitive($attributes, $as, (bool) \Malevich\Support\ScopedProps::boolean($disabled)))
 
 {{ $primitive->open() }}@unless ($primitive->isVoid()){{ $slot }}@endunless{{ $primitive->close() }}

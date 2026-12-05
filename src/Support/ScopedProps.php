@@ -111,27 +111,22 @@ final class ScopedProps
         }
 
         $directives = Malevich::directives();
-        $renderers = $directives['attributes'].'|'.$directives['styled'];
-        unset($directives['attributes'], $directives['styled']);
+        $attributes = $directives['attributes'];
+        $renderers = [$attributes, $directives['styled']];
+        $names = array_fill_keys([...array_values($directives), ...Malevich::options()], true);
+        $usesMalevich = false;
 
-        $declarations = implode('|', array_merge($directives, Malevich::options()));
-        $prefix = '/(?(DEFINE)'.TagScanner::PARENS.')'
-            .'@verbatim.*?@endverbatim(*SKIP)(*FAIL)'
-            .'|\{\{--.*?--\}\}(*SKIP)(*FAIL)'
-            .'|<\?(?:php|=).*?\?>(*SKIP)(*FAIL)'
-            .'|(?<!@)@php\s*(?&parens)(*SKIP)(*FAIL)'
-            .'|(?<!@)@php\b.*?@endphp(*SKIP)(*FAIL)';
+        $compiled = TagScanner::replaceDirectives($template, function (string $source, string $name, string $expression) use ($names, $renderers, &$usesMalevich): string {
+            if ($name !== 'props' || $expression === '') {
+                $usesMalevich = $usesMalevich || in_array($name, $renderers, true) || (isset($names[$name]) && $expression !== '');
 
-        // Leave ordinary @props intact for Blade and third-party compilers.
-        if (! preg_match($prefix.'|(?<!@)@(?:(?:'.$renderers.')\b|(?:'.$declarations.')\s*\()/s', $template)) {
-            return $template;
-        }
+                return $source;
+            }
 
-        return preg_replace_callback($prefix.'|(?<!@)@props\s*(?&parens)/s', function (array $match): string {
-            $expression = substr($match[0], (int) strpos($match[0], '(') + 1, -1);
+            $expression = trim(substr(ltrim($expression), 1, -1));
 
-            if (trim($expression) === '$__malevichPropDefaults') {
-                return $match[0];
+            if ($expression === '$__malevichPropDefaults') {
+                return $source;
             }
 
             return '<?php '
@@ -144,6 +139,12 @@ final class ScopedProps
                 .'<?php \\'.self::class.'::remember($attributes, $'.self::SCOPE_VARIABLE.'); '
                 .'foreach (\\'.self::class.'::booleans($__malevichPropDefaults) as $__malevichPropName) { ${$__malevichPropName} = \\'.self::class.'::boolean(${$__malevichPropName} ?? null); } '
                 .'unset($__malevichPropDefaults, $__malevichPropName); ?>';
-        }, $template) ?? $template;
+        }, function (array $tag) use ($attributes, &$usesMalevich): string {
+            $usesMalevich = $usesMalevich || (str_contains($tag['attributes'], '@'.$attributes) && TagScanner::findDirective($tag['attributes'], $attributes) !== null);
+
+            return $tag[0];
+        });
+
+        return $usesMalevich ? $compiled : $template;
     }
 }

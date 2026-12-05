@@ -6,12 +6,13 @@ use Malevich\Element;
 use Malevich\Malevich;
 use Malevich\Support\TargetAttribute;
 
-it('restores transport keys without rewriting key-looking text in values', function () {
+it('preserves application keys and values while restoring keys transported by Malevich', function () {
     $key = 'malevich-target-'.bin2hex('custom:event.enabled[false]');
-    $value = "'{$key}' => example";
-    $compiled = '<?php $attributes = ['.var_export($key, true).' => '.var_export($value, true).']; ?>';
+    $applicationPhp = '<?php $labels = ['.var_export($key, true).' => "keep"]; ?>';
 
-    expect(TargetAttribute::restore($compiled))->toBe('<?php $attributes = [\'custom:event.enabled[false]\' => '.var_export($value, true).']; ?>');
+    expect(TargetAttribute::restore($applicationPhp))->toBe($applicationPhp)
+        ->and($this->render($applicationPhp.'<x-passthrough custom:event.enabled[false]="save" :title="array_key_first($labels)" />'))
+        ->toContain('custom:event.enabled[false]="save"', 'title="'.$key.'"');
 });
 
 it('passes arbitrary unowned namespaces and their modifiers through unchanged', function (string $component) {

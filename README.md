@@ -53,7 +53,7 @@ No ternaries, no `$attributes->class([...])` chains, no JavaScript, no build ste
 
 ## Installation
 
-Laravel 12 (PHP 8.2+) or Laravel 13 (PHP 8.3+):
+Requires Laravel 12.75+ on PHP 8.2+ or Laravel 13.45+ on PHP 8.3+.
 
 ```bash
 composer require malevich/malevich

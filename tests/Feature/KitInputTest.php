@@ -7,9 +7,9 @@ use Illuminate\Support\ViewErrorBag;
 use Malevich\Malevich;
 
 beforeEach(function () {
-    Blade::anonymousComponentPath(dirname(__DIR__, 2).'/resources/kit', 'kit');
-    // The input finds the field by the project's tag prefix.
-    config(['malevich.components.prefix' => 'kit']);
+    $kit = dirname(__DIR__, 2).'/resources/kit';
+    Blade::anonymousComponentPath($kit, 'kit');
+    Blade::anonymousComponentPath($kit);
     Malevich::strict();
 });
 

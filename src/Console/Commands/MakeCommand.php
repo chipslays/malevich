@@ -31,7 +31,7 @@ class MakeCommand extends Command
             ->value();
 
         // Letters, digits, "-", "_" and "/" only: the file must stay inside the components folder.
-        if (! preg_match('#^[\w-]+(/[\w-]+)*$#', $name)) {
+        if (! preg_match('#^[\w-]+(/[\w-]+)*$#D', $name)) {
             $this->components->error('Invalid component name.');
             $this->line('  Use only letters, digits, <comment>-</comment>, <comment>_</comment> and <comment>/</comment>, e.g. <info>forms/input</info>.');
             $this->newLine();
@@ -39,7 +39,22 @@ class MakeCommand extends Command
             return self::FAILURE;
         }
 
-        $path = rtrim((string) config('malevich.components.path'), '/\\').'/'.$name.'.blade.php';
+        $directory = config('malevich.components.path');
+
+        if (! is_string($directory) || trim($directory) === '') {
+            $this->components->error('Set malevich.components.path to your components directory.');
+
+            return self::FAILURE;
+        }
+
+        $path = rtrim($directory, '/\\').'/'.$name.'.blade.php';
+
+        if ($files->isDirectory($path)) {
+            $this->components->error('A directory already exists at the component path.');
+
+            return self::FAILURE;
+        }
+
         $exists = $files->exists($path);
 
         if ($exists && ! $this->option('force')) {
@@ -52,7 +67,13 @@ class MakeCommand extends Command
         }
 
         $files->ensureDirectoryExists(dirname($path));
-        $files->put($path, $this->render($files->get(__DIR__.'/../Stubs/component.stub'), $name));
+        $contents = $this->render($files->get(__DIR__.'/../Stubs/component.stub'), $name);
+
+        if ($files->put($path, $contents, lock: true) !== strlen($contents)) {
+            $this->components->error('Could not write the component.');
+
+            return self::FAILURE;
+        }
 
         $tag = OutputFormatter::escape('<'.Malevich::componentTag($name).'>');
 

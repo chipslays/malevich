@@ -59,10 +59,8 @@
     // Like every input group: layout attributes style the outermost element, everything else reaches the input.
     $outerClass = (string) $attributes->get('class', '');
     $outerStyle = $attributes->get('style');
+    $outerAttributes = $attributes->only(['class', 'style']);
     $attributes = $attributes->except(['class', 'style', 'id', 'aria-describedby']);
-
-    // Label, description and error are drawn by the field component, under whatever tag your project gives it.
-    $fieldComponent = \Illuminate\Support\Str::after(\Malevich\Malevich::componentTag('field'), 'x-');
 @endphp
 
 {{-- Styles --}}
@@ -186,7 +184,7 @@
 
 @if ($wrapped)
     {{-- The field derives {id}-description and {id}-error from `for`; $describedBy above relies on it. --}}
-    <x-dynamic-component :component="$fieldComponent" :label="$label" :description="$description" :error="$error" :required="$required" :for="$id" :class="$outerClass ?: null" :style="$outerStyle">{{ $control }}</x-dynamic-component>
+    <x-field :label="$label" :description="$description" :error="$error" :required="$required" :for="$id" :attributes="$outerAttributes">{{ $control }}</x-field>
 @else
     {{ $control }}
 @endif

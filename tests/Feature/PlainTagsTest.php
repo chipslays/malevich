@@ -87,3 +87,12 @@ it('compiles the rewritten tag into one @attributes call', function () {
 it('moves an unquoted class into class:', function () {
     expect(HtmlTagCompiler::compile('<b class=x @attributes>'))->toBe(resolved("class: 'x'", '<b @@>'));
 });
+
+it('handles HTML class whitespace and PHP trailing commas or quoted colons', function () {
+    $html = $this->render(<<<'BLADE'
+        @php($attributes = new Illuminate\View\ComponentAttributeBag)
+        <b CLASS = "sample" @attributes(merge: ['title' => 'class: sample'],)></b>
+        BLADE);
+
+    expect($html)->toBe('<b class="sample" title="class: sample"></b>');
+});

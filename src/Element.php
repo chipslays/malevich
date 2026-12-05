@@ -184,6 +184,8 @@ final class Element implements Htmlable, Stringable
      */
     public function merge(array $attributes = []): self
     {
+        self::validateAttributeNames($attributes);
+
         return $this->with(fn (self $s) => $s->extra = array_merge($s->extra, $attributes));
     }
 
@@ -201,6 +203,8 @@ final class Element implements Htmlable, Stringable
         if (array_key_exists('class', $attributes)) {
             throw new InvalidArgumentException('override: cannot replace classes; declare them in a class map or pass them with merge:.');
         }
+
+        self::validateAttributeNames($attributes);
 
         return $this->with(fn (self $s) => $s->override = array_merge($s->override, $attributes));
     }
@@ -309,7 +313,7 @@ final class Element implements Htmlable, Stringable
             }
         }
 
-        $fragments[] = ['merge:', $this->escapedExtra()['class'] ?? null];
+        $fragments[] = ['merge:', self::escapeAttributeValue($this->extra['class'] ?? null)];
         $fragments[] = ['class from the tag', $this->ownAttributes()?->get('class')];
 
         return $fragments;
@@ -463,13 +467,13 @@ final class Element implements Htmlable, Stringable
             }
         }
 
-        $attributes = $own + $this->escapedExtra();
+        $attributes = $own + array_map(self::escapeAttributeValue(...), $this->extra);
         $attributes = array_diff_key($attributes, array_flip($consumed)) + $this->dataAttributes();
 
         // override: values come from PHP too, so they are escaped like merge:.
         foreach ($this->override as $name => $value) {
             if ($value !== null) {
-                $attributes[$name] = is_string($value) ? e($value) : $value;
+                $attributes[$name] = self::escapeAttributeValue($value);
             }
         }
 
@@ -500,7 +504,7 @@ final class Element implements Htmlable, Stringable
         $attributes = [];
 
         if (($component = $this->malevich->componentName($this->scope)) !== null) {
-            $attributes['data-component'] = $component;
+            $attributes['data-component'] = e($component);
         }
 
         foreach ($this->recipe()->optionNames() as $option) {
@@ -512,7 +516,11 @@ final class Element implements Htmlable, Stringable
 
             // Values from the tag are escaped already, so only a quote is turned
             // into &quot; - like the class, and never escaped twice.
-            $attributes['data-'.str_replace('_', '-', Str::kebab($option))] = $value === 'true' ? '' : str_replace('"', '&quot;', $value);
+            $name = 'data-'.str_replace('_', '-', Str::kebab($option));
+
+            if (self::validAttributeName($name)) {
+                $attributes[$name] = $value === 'true' ? '' : str_replace('"', '&quot;', $value);
+            }
         }
 
         return $attributes;
@@ -520,13 +528,26 @@ final class Element implements Htmlable, Stringable
 
     /**
      * `merge:` values come from PHP, not from a Blade tag, so they are escaped
-     * here - exactly like ComponentAttributeBag::merge() does.
-     *
-     * @return array<string, mixed>
+     * as attribute text, including objects with an explicit string representation.
      */
-    private function escapedExtra(): array
+    private static function escapeAttributeValue(mixed $value): mixed
     {
-        return array_map(fn (mixed $value) => is_string($value) ? e($value) : $value, $this->extra);
+        return is_string($value) || $value instanceof Stringable ? e((string) $value) : $value;
+    }
+
+    /** @param array<array-key, mixed> $attributes */
+    private static function validateAttributeNames(array $attributes): void
+    {
+        foreach (array_keys($attributes) as $name) {
+            if (! is_string($name) || ! self::validAttributeName($name)) {
+                throw new InvalidArgumentException('Malevich: expected a valid attribute name in merge or override.');
+            }
+        }
+    }
+
+    private static function validAttributeName(string $name): bool
+    {
+        return (bool) preg_match('~\A[^\x00-\x20\x7f"\'<>/=]+\z~u', $name);
     }
 
     public function toHtml(): string
@@ -647,7 +668,7 @@ final class Element implements Htmlable, Stringable
         $own = $this->slotAttributes ?? ($this->target === $this->malevich->defaultTarget() ? $this->attributes : null);
         $targeted = array_map(fn (array $attribute) => $attribute['value'], $this->targetAttributes());
 
-        return $own === null && $targeted === [] ? null : new ComponentAttributeBag(($own?->getAttributes() ?? []) + $targeted);
+        return $targeted === [] ? $own : new ComponentAttributeBag(($own?->getAttributes() ?? []) + $targeted);
     }
 
     /**

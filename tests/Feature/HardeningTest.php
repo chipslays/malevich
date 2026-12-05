@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentAttributeBag;
 use Malevich\Element;
 use Malevich\Malevich;
@@ -112,6 +113,20 @@ it('does not let a quote in a class map break out of the attribute', function ()
 
 it('does not escape the classes a second time', function () {
     expect($this->render('<x-unsafe-classes classes="a" class="{{ \'b&c\' }}" />'))->toBe('<div class="a b&amp;c"></div>');
+});
+
+it('treats stringable defaults and overrides as attribute text', function () {
+    $value = new HtmlString('A "quoted" & labeled value');
+    $element = (new Element(new ComponentAttributeBag))->merge(['title' => $value])->override(['aria-label' => $value]);
+
+    expect($element->toHtml())->toBe('title="A &quot;quoted&quot; &amp; labeled value" aria-label="A &quot;quoted&quot; &amp; labeled value"');
+});
+
+it('requires valid names for defaults and overrides', function () {
+    $element = new Element(new ComponentAttributeBag);
+
+    expect(fn () => $element->merge(['invalid name' => 'title']))->toThrow(InvalidArgumentException::class, 'valid attribute name')
+        ->and(fn () => $element->override(['invalid name' => 'title']))->toThrow(InvalidArgumentException::class, 'valid attribute name');
 });
 
 it('keeps memoized results per element', function () {

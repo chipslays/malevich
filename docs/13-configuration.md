@@ -14,6 +14,7 @@ php artisan vendor:publish --tag malevich:config
 | Key | Default | What it does |
 |---|---|---|
 | `options` | `['variant', 'size', 'color']` | Options with a directive of their own: `@variant`, `@size`, ... [Add yours](#your-own-options). |
+| `attribute_bag_macros` | `true` | Register the fluent shortcuts on Blade's attribute bag. Set this to `false` if another package owns those names and use Malevich's directives or `Element`. |
 | `directives` | `attributes`, `base`, `option`, `compound`, `cases`, `styled` | The name of every Malevich directive. [Rename](#renaming-directives) on a clash. |
 | `components.path` | `resource_path('views/components')` | Where `make:malevich` creates components and `malevich:add` copies kit components. |
 | `components.prefix` | `null` | Tag prefix: `null` -> `<x-button>`, `'ui'` -> `<x-ui::button>`. See [Which tag?](12-commands.md#which-tag) |

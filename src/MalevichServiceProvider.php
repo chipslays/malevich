@@ -19,8 +19,10 @@ use Malevich\Playground\Playground;
 use Malevich\Support\ComponentTagCompiler;
 use Malevich\Support\HtmlTagCompiler;
 use Malevich\Support\ScopedProps;
+use Malevich\Support\TagScanner;
 use Malevich\Support\TargetAttribute;
 use Malevich\Testing\ClassAssertions;
+use ReflectionProperty;
 use WeakMap;
 
 class MalevichServiceProvider extends ServiceProvider
@@ -30,9 +32,14 @@ class MalevichServiceProvider extends ServiceProvider
      * directives apart from a clash with another package when the provider
      * boots again.
      *
-     * @var WeakMap<object, array<string, true>>|null
+     * @var WeakMap<object, array<string, Closure>>|null
      */
     private static ?WeakMap $registered = null;
+
+    private const ATTRIBUTE_MACROS = ['for', 'use', 'option', 'classesFor'];
+
+    /** @var array<string, Closure> */
+    private static array $registeredMacros = [];
 
     public function register(): void
     {
@@ -69,6 +76,8 @@ class MalevichServiceProvider extends ServiceProvider
 
         // After every provider has booted, so Malevich::playground() in the app's provider counts.
         $this->app->booted(function () {
+            $this->ensureValidNames();
+
             if (Playground::enabled() && ! App::routesAreCached()) {
                 Playground::routes();
             }
@@ -79,6 +88,7 @@ class MalevichServiceProvider extends ServiceProvider
     {
         Malevich::flushConfig();
         $this->ensureValidNames();
+        $installHooks = ! isset(self::$registered[Blade::getFacadeRoot()]);
 
         // The recipe is also kept in a template variable, so @attributes still finds it
         // after Blade swaps $attributes for a new bag (e.g. inside <x-...> tags).
@@ -86,30 +96,39 @@ class MalevichServiceProvider extends ServiceProvider
 
         // Each declaration calls the Recipe method of its role, whatever the directive is named.
         foreach (['option', 'base', 'compound', 'cases'] as $role) {
-            $this->declaration(Malevich::directive($role), fn (string $expression) => "<?php {$recipe}->{$role}({$expression}); ?>");
+            $this->declaration(Malevich::directive($role), static fn (string $expression) => "<?php {$recipe}->{$role}({$expression}); ?>");
         }
 
         foreach ($this->options() as $option) {
-            $this->declaration($option, fn (string $expression) => "<?php {$recipe}->option('{$option}', {$expression}); ?>");
+            $this->declaration($option, static fn (string $expression) => "<?php {$recipe}->option('{$option}', {$expression}); ?>");
         }
 
-        $this->registerDirective(Malevich::directive('attributes'), function (string $expression) {
+        $this->registerDirective(Malevich::directive('attributes'), static function (string $expression) {
             $arguments = trim($expression) === '' ? '' : ", {$expression}";
 
             return '<?php echo \\'.Malevich::class."::attributes(\$attributes ?? null, get_defined_vars(){$arguments}); ?>";
         });
 
-        $this->registerDirective(Malevich::directive('styled'), function (string $expression) {
+        $this->registerDirective(Malevich::directive('styled'), static function (string $expression) {
             $arguments = trim($expression) === '' ? '' : ", {$expression}";
 
             return '<?php if (\\'.Malevich::class."::styled(\$attributes ?? null, get_defined_vars(){$arguments})): ?>";
         });
 
         // `@end` + the name, like @endauth: the closing tag is a plain endif.
-        $this->registerDirective('end'.Malevich::directive('styled'), fn () => '<?php endif; ?>');
+        $this->registerDirective('end'.Malevich::directive('styled'), static fn () => '<?php endif; ?>');
+
+        if (! $installHooks) {
+            return;
+        }
 
         Blade::prepareStringsForCompilationUsing(TargetAttribute::compile(...));
         Blade::precompiler(TargetAttribute::restore(...));
+        Blade::precompiler(static fn (string $template): string => TagScanner::escapeLiteralDirectives($template, [
+            ...array_values(Malevich::directives()),
+            ...Malevich::options(),
+            'end'.Malevich::directive('styled'),
+        ]));
         Blade::prepareStringsForCompilationUsing(ScopedProps::compile(...));
 
         // Blade ignores directives inside <x-...> tags, so @attributes is rewritten there first.
@@ -127,7 +146,7 @@ class MalevichServiceProvider extends ServiceProvider
      */
     private function declaration(string $name, Closure $compile): void
     {
-        $this->registerDirective($name, fn (string $expression) => $expression === '' ? "@{$name}" : $compile($expression));
+        $this->registerDirective($name, static fn (string $expression) => $expression === '' ? "@{$name}" : $compile($expression));
     }
 
     /**
@@ -140,7 +159,7 @@ class MalevichServiceProvider extends ServiceProvider
         self::$registered ??= new WeakMap;
         $compiler = Blade::getFacadeRoot();
         $names = self::$registered[$compiler] ?? [];
-        $names[$name] = true;
+        $names[$name] = $compile;
         self::$registered[$compiler] = $names;
     }
 
@@ -164,7 +183,12 @@ class MalevichServiceProvider extends ServiceProvider
         }
 
         // The closing tag of the styled-directive is a name of its own.
-        $names['end'.Malevich::directive('styled')] = 'directives.styled';
+        $closing = 'end'.Malevich::directive('styled');
+
+        if (isset($names[$closing])) {
+            throw new InvalidArgumentException("Malevich: [@{$closing}] is used both as {$names[$closing]} and as the closing directive of directives.styled. Pick another name in config/malevich.php.");
+        }
+        $names[$closing] = 'directives.styled';
 
         foreach ($this->options() as $name) {
             if (isset($names[$name]) && $names[$name] !== 'options') {
@@ -180,11 +204,23 @@ class MalevichServiceProvider extends ServiceProvider
                 $this->isBuiltIn($name) => 'is a built-in Blade directive',
                 $this->isTakenByAnotherPackage($name) => 'is already registered as a Blade directive by your application or another package',
                 $key === 'options' && method_exists(ComponentAttributeBag::class, $name) => 'is already a method of $attributes',
+                $key === 'options' && in_array($name, self::ATTRIBUTE_MACROS, true) => 'is reserved for a Malevich attribute bag macro',
                 default => null,
             };
 
             if ($problem !== null) {
                 throw new InvalidArgumentException("Malevich: [@{$name}] {$problem}. Pick another name in config/malevich.php.");
+            }
+        }
+
+        if (config('malevich.attribute_bag_macros', true)) {
+            // Macroable exposes registration and existence checks, but no public getter.
+            /** @var array<string, mixed> $registered */
+            $registered = (new ReflectionProperty(ComponentAttributeBag::class, 'macros'))->getValue();
+            foreach ([...self::ATTRIBUTE_MACROS, ...$this->options()] as $name) {
+                if (array_key_exists($name, $registered) && $registered[$name] !== (self::$registeredMacros[$name] ?? null)) {
+                    throw new InvalidArgumentException("Malevich: [{$name}] is already registered as an attribute bag macro. Rename the option or set malevich.attribute_bag_macros to false and use the Blade directives or Element API.");
+                }
             }
         }
     }
@@ -198,18 +234,24 @@ class MalevichServiceProvider extends ServiceProvider
     {
         $mine = self::$registered[Blade::getFacadeRoot()] ?? [];
 
-        return array_key_exists($name, Blade::getCustomDirectives()) && ! isset($mine[$name]);
+        $current = Blade::getCustomDirectives();
+
+        return array_key_exists($name, $current) && $current[$name] !== ($mine[$name] ?? null);
     }
 
     protected function registerAttributeBagMacros(): void
     {
-        $this->macro('for', fn (Element $element, string $target) => $element->for($target));
-        $this->macro('use', fn (Element $element, mixed ...$arguments) => $element->use(...$arguments));
-        $this->macro('option', fn (Element $element, string $option, mixed $value = null) => $element->option($option, $value));
-        $this->macro('classesFor', fn (Element $element, string $option, ?array $values = null) => $element->classesFor($option, $values));
+        if (! config('malevich.attribute_bag_macros', true)) {
+            return;
+        }
+
+        $this->macro('for', static fn (Element $element, string $target) => $element->for($target));
+        $this->macro('use', static fn (Element $element, mixed ...$arguments) => $element->use(...$arguments));
+        $this->macro('option', static fn (Element $element, string $option, mixed $value = null) => $element->option($option, $value));
+        $this->macro('classesFor', static fn (Element $element, string $option, ?array $values = null) => $element->classesFor($option, $values));
 
         foreach ($this->options() as $option) {
-            $this->macro($option, fn (Element $element, mixed $value = null) => $element->option($option, $value));
+            $this->macro($option, static fn (Element $element, mixed $value = null) => $element->option($option, $value));
         }
     }
 
@@ -225,9 +267,20 @@ class MalevichServiceProvider extends ServiceProvider
             return;
         }
 
-        ComponentAttributeBag::macro($name, function (mixed ...$arguments) use ($callback): mixed {
+        self::registerAttributeMacro($name, $callback);
+    }
+
+    private static function registerAttributeMacro(string $name, Closure $callback): void
+    {
+        self::storeAttributeMacro($name, function (mixed ...$arguments) use ($callback): mixed {
             return $callback(new Element($this), ...$arguments);
         });
+    }
+
+    /** @param-closure-this ComponentAttributeBag $macro */
+    private static function storeAttributeMacro(string $name, Closure $macro): void
+    {
+        ComponentAttributeBag::macro($name, self::$registeredMacros[$name] = $macro);
     }
 
     /**

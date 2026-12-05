@@ -2,6 +2,7 @@
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
+use Malevich\MalevichServiceProvider;
 
 beforeEach(function () {
     $this->kitDestination = sys_get_temp_dir().'/malevich-add-'.uniqid();
@@ -127,6 +128,27 @@ it('does not add a dependency twice when it is also named', function () {
     $this->artisan('malevich:add', ['name' => ['input', 'field']])
         ->doesntExpectOutputToContain('is required')
         ->assertSuccessful();
+});
+
+it('leaves the dependent component unwritten when its dependency is a directory', function () {
+    (new Filesystem)->ensureDirectoryExists($this->kitDestination.'/field.blade.php');
+
+    $this->artisan('malevich:add', ['name' => 'input'])
+        ->expectsOutputToContain('Cannot add [input] without its [field] component.')
+        ->assertFailed();
+
+    expect($this->kitDestination.'/input.blade.php')->not->toBeFile();
+});
+
+it('installs a kit that renders with renamed directives and without default options', function () {
+    config(['malevich.components.prefix' => 'kit-audit', 'malevich.options' => [], 'malevich.directives.base' => 'styleBase', 'malevich.directives.attributes' => 'styleAttributes']);
+    (new MalevichServiceProvider(app()))->boot();
+
+    $this->artisan('malevich:add', ['name' => ['button', 'input']])->assertSuccessful();
+    Blade::anonymousComponentPath($this->kitDestination, 'kit-audit');
+
+    expect($this->render('<x-kit-audit::button>Save</x-kit-audit::button><x-kit-audit::input label="Email" />'))
+        ->toContain('bg-primary-600', 'Save', 'Email');
 });
 
 it('points to the theme tokens until they are published', function () {

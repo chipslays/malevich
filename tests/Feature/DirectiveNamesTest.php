@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Compilers\BladeCompiler;
+use Illuminate\View\ComponentAttributeBag;
 use Malevich\MalevichServiceProvider;
 
 function reboot(array $config = []): void
@@ -41,7 +42,31 @@ it('refuses invalid or doubled names', function (array $config, string $message)
     'styled = base' => [['malevich.directives.styled' => 'base'], 'used both as directives.base and directives.styled'],
     'option as an option' => [['malevich.options' => ['variant', 'option']], 'used both as directives.option and in options'],
     'styled as an option' => [['malevich.options' => ['styled']], 'used both as directives.styled and in options'],
+    'generated closing directive' => [['malevich.directives.base' => 'endstyled'], 'closing directive of directives.styled'],
+    'core macro as an option' => [['malevich.options' => ['classesFor']], 'reserved for a Malevich attribute bag macro'],
 ]);
+
+it('detects an application directive that replaced a Malevich directive', function () {
+    Blade::directive('base', fn () => '');
+
+    expect(fn () => reboot())->toThrow(InvalidArgumentException::class, 'by your application or another package');
+});
+
+it('leaves application macros available when Malevich attribute macros are disabled', function () {
+    $property = new ReflectionProperty(ComponentAttributeBag::class, 'macros');
+    $macros = $property->getValue();
+    ComponentAttributeBag::macro('size', fn () => 'application size');
+
+    try {
+        expect(fn () => reboot())->toThrow(InvalidArgumentException::class, '[size] is already registered as an attribute bag macro');
+        reboot(['malevich.attribute_bag_macros' => false]);
+
+        expect((new ComponentAttributeBag)->size())->toBe('application size')
+            ->and(Blade::compileString("@size(['lg' => 'large'])"))->toContain("->option('size',");
+    } finally {
+        $property->setValue(null, $macros);
+    }
+});
 
 it('refuses to boot when a directive name is taken by another package', function () {
     // A fresh compiler that already has someone else's @base, as if their

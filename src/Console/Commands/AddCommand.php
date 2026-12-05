@@ -8,6 +8,8 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 use Malevich\Malevich;
+use Malevich\MalevichManager;
+use Malevich\Support\TagScanner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -50,31 +52,67 @@ class AddCommand extends Command
             );
         }
 
-        $names = array_map('strval', array_values($names));
+        $directory = config('malevich.components.path');
 
-        $status = self::SUCCESS;
+        if (! is_string($directory) || trim($directory) === '') {
+            $this->components->error('Set malevich.components.path to your components directory.');
 
-        foreach ($names as $name) {
-            if ($this->add($files, $name) !== self::SUCCESS) {
-                $status = self::FAILURE;
-            }
+            return self::FAILURE;
         }
 
-        // Added after the requested components, and only when missing: a customized copy is never replaced.
-        foreach (self::dependencies($names) as $dependency) {
-            if ($files->exists(self::destination($dependency))) {
+        $directory = rtrim($directory, '/\\');
+        $requested = [];
+        $status = self::SUCCESS;
+        foreach (array_map('strval', $names) as $name) {
+            $name = Str::replaceEnd('.blade.php', '', str_replace('\\', '/', $name));
+
+            if (str_contains($name, '..') || ! preg_match('#^[\w-]+(?:[/.][\w-]+)*$#D', $name)) {
+                $this->components->error('Invalid component name.');
+                $status = self::FAILURE;
+
                 continue;
             }
 
-            $this->components->info("[{$dependency}] is required by the components above.");
+            $requested[str_replace('.', '/', $name)] = true;
+        }
 
-            if ($this->add($files, $dependency) !== self::SUCCESS) {
+        $dependencies = [];
+        foreach (array_keys($requested) as $name) {
+            foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
+                $dependencies[$dependency] = true;
+            }
+        }
+
+        $written = false;
+        foreach (array_keys($dependencies + $requested) as $name) {
+            $name = (string) $name;
+            $path = $directory.'/'.$name.'.blade.php';
+
+            if (! isset($requested[$name])) {
+                if ($files->isFile($path)) {
+                    continue;
+                }
+                $this->components->info("[{$name}] is required by the requested components.");
+            }
+
+            foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
+                if (! $files->isFile($directory.'/'.$dependency.'.blade.php')) {
+                    $this->components->error("Cannot add [{$name}] without its [{$dependency}] component.");
+                    $status = self::FAILURE;
+
+                    continue 2;
+                }
+            }
+
+            if ($this->add($files, $name, $path) !== self::SUCCESS) {
                 $status = self::FAILURE;
+            } else {
+                $written = true;
             }
         }
 
         // Kit components use the theme tokens; without them Tailwind skips their colors.
-        if (! $files->exists(resource_path('css/vendor/malevich.css'))) {
+        if ($written && ! $files->exists(resource_path('css/vendor/malevich.css'))) {
             $this->newLine();
             $this->line('  <fg=gray>Next:</> publish the theme tokens the kit uses and import them after Tailwind:');
             $this->line('  <info>php artisan vendor:publish --tag=malevich:theme</info>');
@@ -84,17 +122,8 @@ class AddCommand extends Command
         return $status;
     }
 
-    private function add(Filesystem $files, string $name): int
+    private function add(Filesystem $files, string $name, string $path): int
     {
-        $name = Str::replaceEnd('.blade.php', '', str_replace('\\', '/', $name));
-
-        if (str_contains($name, '..') || ! preg_match('#^[\w-]+(?:[/.][\w-]+)*$#D', $name)) {
-            $this->components->error('Invalid component name.');
-
-            return self::FAILURE;
-        }
-
-        $name = str_replace('.', '/', $name);
         $source = self::kit().'/'.$name.'.blade.php';
 
         if (! $files->isFile($source)) {
@@ -103,16 +132,6 @@ class AddCommand extends Command
 
             return self::FAILURE;
         }
-
-        $directory = config('malevich.components.path');
-
-        if (! is_string($directory) || trim($directory) === '') {
-            $this->components->error('Set malevich.components.path to your components directory.');
-
-            return self::FAILURE;
-        }
-
-        $path = rtrim($directory, '/\\').'/'.$name.'.blade.php';
 
         if ($files->isDirectory($path)) {
             $this->components->error('A directory already exists at the component path.');
@@ -131,7 +150,13 @@ class AddCommand extends Command
 
         $files->ensureDirectoryExists(dirname($path));
 
-        if (! $files->copy($source, $path)) {
+        $contents = self::adaptDirectives($files->get($source));
+        foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
+            $tag = Malevich::componentTag($dependency);
+            $contents = strtr($contents, ["<x-{$dependency} " => "<{$tag} ", "</x-{$dependency}>" => "</{$tag}>"]);
+        }
+
+        if ($files->put($path, $contents, lock: true) !== strlen($contents)) {
             $this->components->error('Could not copy the kit component.');
 
             return self::FAILURE;
@@ -144,36 +169,31 @@ class AddCommand extends Command
         return self::SUCCESS;
     }
 
-    private static function normalize(string $name): string
+    private static function adaptDirectives(string $template): string
     {
-        return str_replace('.', '/', Str::replaceEnd('.blade.php', '', str_replace('\\', '/', $name)));
-    }
+        $names = array_flip(MalevichManager::DIRECTIVES);
+        $directives = Malevich::directives();
+        $options = Malevich::options();
 
-    /**
-     * Kit components the given ones need and that were not asked for themselves.
-     *
-     * @param  list<string>  $names
-     * @return list<string>
-     */
-    private static function dependencies(array $names): array
-    {
-        $requested = array_map(fn (string $name) => self::normalize($name), $names);
-        $needed = [];
-
-        foreach ($requested as $name) {
-            foreach (self::DEPENDENCIES[$name] ?? [] as $dependency) {
-                if (! in_array($dependency, $requested, true)) {
-                    $needed[$dependency] = $dependency;
-                }
+        return TagScanner::replaceDirectives($template, function (string $source, string $name, string $expression) use ($names, $directives, $options): string {
+            if (isset($names[$name])) {
+                return '@'.$directives[$names[$name]].$expression;
             }
-        }
 
-        return array_values($needed);
-    }
+            if ($expression !== '' && in_array($name, ['variant', 'size', 'color'], true) && ! in_array($name, $options, true)) {
+                return '@'.$directives['option']."('{$name}', ".substr(ltrim($expression), 1);
+            }
 
-    private static function destination(string $name): string
-    {
-        return rtrim((string) config('malevich.components.path'), '/\\').'/'.$name.'.blade.php';
+            return $source;
+        }, function (array $tag) use ($directives): string {
+            $found = TagScanner::findDirective($tag['attributes'], 'attributes');
+
+            if ($found === null) {
+                return $tag[0];
+            }
+
+            return TagScanner::rebuild($tag, substr_replace($tag['attributes'], '@'.$directives['attributes'], $found['offset'], strlen('@attributes')));
+        });
     }
 
     private static function kit(): string

@@ -83,6 +83,14 @@ it('can skip VS Code', function () {
     expect($this->vscode)->not->toBeDirectory();
 });
 
+it('fails when the editor settings path is a directory', function () {
+    $this->files->ensureDirectoryExists($this->vscode.'/settings.json');
+
+    $this->artisan('malevich:install')
+        ->expectsOutputToContain('A directory already exists at .vscode/settings.json.')
+        ->assertFailed();
+});
+
 it('does not overwrite a published config without --force', function () {
     $this->files->put($this->config, '<?php return [];');
 

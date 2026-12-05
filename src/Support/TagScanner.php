@@ -25,6 +25,18 @@ final class TagScanner
      */
     private const QUOTED = '"[^"]*"|\'[^\']*\'|\{\{.*?\}\}|\{!!.*?!!\}';
 
+    private const ECHO = '\{\{.*?\}\}|\{!!.*?!!\}';
+
+    private const TAG_NAME = '[a-zA-Z][\w\-:.]*';
+
+    private const RAW_TAG = '(?i:<(?<raw>script|style|textarea|title)(?=[\s>])(?:"[^"]*"|\'[^\']*\'|[^\'">])*+>.*?<\/\k<raw>\s*>)';
+
+    private const LITERAL_BLOCKS = '@verbatim\b.*?@endverbatim\b'
+        .'|\{\{--.*?--\}\}|<!--.*?-->'
+        .'|<\?(?:php\b|=).*?\?>'
+        .'|(?<!@)@php\s*(?&parens)'
+        .'|(?<!@)@php\b(?!\s*\().*?@endphp\b';
+
     /**
      * Replace every tag whose name matches $name. The callback receives the
      * match (`name`, `attributes`, and `0` for the whole tag) and returns
@@ -35,7 +47,9 @@ final class TagScanner
      */
     public static function replaceTags(string $template, string $name, Closure $callback): string
     {
-        return preg_replace_callback(self::tagPattern($name), $callback, $template) ?? $template;
+        return preg_replace_callback(self::tagPattern(), function (array $match) use ($name, $callback): string {
+            return preg_match('/\A(?:'.$name.')\z/', $match['name']) ? $callback($match) : $match[0];
+        }, $template) ?? $template;
     }
 
     /**
@@ -45,15 +59,18 @@ final class TagScanner
      */
     public static function findTags(string $template, string $name): array
     {
-        if (! preg_match_all(self::tagPattern($name), $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        if (! preg_match_all(self::tagPattern(), $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
             return [];
         }
 
-        return array_map(fn (array $match) => [
-            'name' => $match['name'][0],
-            'attributes' => $match['attributes'][0],
-            'offset' => $match[0][1],
-        ], $matches);
+        $tags = [];
+        foreach ($matches as $match) {
+            if (preg_match('/\A(?:'.$name.')\z/', $match['name'][0])) {
+                $tags[] = ['name' => $match['name'][0], 'attributes' => $match['attributes'][0], 'offset' => $match[0][1]];
+            }
+        }
+
+        return $tags;
     }
 
     /**
@@ -64,7 +81,7 @@ final class TagScanner
      */
     public static function staticAttributes(string $attributes): array
     {
-        preg_match_all('/(?:\{\{.*?\}\}|\{!!.*?!!\})(*SKIP)(*FAIL)|(?<=\s)(?<name>[\w\-.:\[\]]+)=(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\')/s', $attributes, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+        preg_match_all('/(?:'.self::QUOTED.')(*SKIP)(*FAIL)|(?<=\s)(?<name>[\w\-.:\[\]]+)\s*=\s*(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\')/s', $attributes, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
 
         $static = [];
 
@@ -79,28 +96,97 @@ final class TagScanner
         return $static;
     }
 
-    private static function tagPattern(string $name): string
+    private static function tagPattern(): string
     {
-        return '/
-            @verbatim.*?@endverbatim(*SKIP)(*FAIL)
-            |
-            \{\{--.*?--\}\}(*SKIP)(*FAIL)
-            |
-            <(?<name>'.$name.')
+        return '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks()
+            .'|(?:'.self::RAW_TAG.'|(?<!@)@@?\w+\s*(?&parens))(*SKIP)(*FAIL)|'.self::openingTag().'/xs';
+    }
+
+    private static function literalBlocks(bool $skipEchoes = true): string
+    {
+        return '(?:'.self::LITERAL_BLOCKS.($skipEchoes ? '|'.self::ECHO : '').')(*SKIP)(*FAIL)';
+    }
+
+    private static function openingTag(): string
+    {
+        return '
+            <(?<name>\s*'.self::TAG_NAME.')
+            (?=[\s\/>]|<\?(?:php\b|=))
             (?<attributes>
                 (?:
                     \s+
                     (?:
-                        @\w+'.self::PARENS.'?
+                        @\w+(?:\s*(?&parens))?
                         | \{\{.*?\}\}
                         | \{!!.*?!!\}
-                        | [\w\-:.@%\[\]]+(?:=(?:"[^"]*"|\'[^\']*\'|[^\'"=<>\s]+))?
+                        | [\w\-:.@%\[\]!\#]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\'"=<>\s]+))?
                     )
+                    | <\?(?:php\b|=).*?\?>
                 )*
                 \s*
             )
-            \/?>
-        /xs';
+            \/?>';
+    }
+
+    /**
+     * Visit directives in template text, and optionally directives in an opening tag.
+     * A directive's arguments are consumed together, including nested expressions.
+     *
+     * @param  Closure(string, string, string): string  $directive
+     * @param  (Closure(array<int|string, string>): string)|null  $tag
+     */
+    public static function replaceDirectives(string $template, Closure $directive, ?Closure $tag = null): string
+    {
+        $pattern = '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks()
+            .'|'.self::RAW_TAG.'(*SKIP)(*FAIL)|'.self::openingTag()
+            .'|(?<![@\w])(?:@@\w+(?:\s*(?&parens))?|@(?<directive>\w+)(?<expression>\s*(?&parens))?)/xs';
+
+        return preg_replace_callback($pattern, function (array $match) use ($directive, $tag): string {
+            if (($match['name'] ?? '') !== '') {
+                return $tag === null ? $match[0] : $tag($match);
+            }
+
+            return isset($match['directive']) ? $directive($match[0], $match['directive'], $match['expression'] ?? '') : $match[0];
+        }, $template) ?? $template;
+    }
+
+    /**
+     * Blade also sees custom directives in HTML attribute values and raw text.
+     * Apply Blade's escape in those contexts before it compiles statements.
+     *
+     * @param  list<string>  $names
+     */
+    public static function escapeLiteralDirectives(string $template, array $names): string
+    {
+        $names = implode('|', array_map(fn (string $name) => preg_quote($name, '/'), $names));
+        $directive = '(?<![@\w])@(?=(?:'.$names.')\b(?!::))';
+
+        if (! preg_match('/'.$directive.'/', $template)) {
+            return $template;
+        }
+
+        $escape = fn (string $text): string => preg_replace(
+            '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks(skipEchoes: false).'|'.$directive.'/s',
+            '@@',
+            $text,
+        ) ?? $text;
+        $pattern = '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks(skipEchoes: false)
+            .'|'.self::RAW_TAG.'|(?<echo>'.self::ECHO.')|(?<!@)@@?\w+\s*(?&parens)(*SKIP)(*FAIL)|'.self::openingTag().'/xs';
+
+        return preg_replace_callback($pattern, function (array $match) use ($escape): string {
+            if (($match['raw'] ?? '') !== '' || ($match['echo'] ?? '') !== '') {
+                return $escape($match[0]);
+            }
+
+            $attributes = preg_replace_callback('/(?(DEFINE)'.self::PARENS.')'
+                .'(?:<\?(?:php\b|=).*?\?>|@\w+\s*(?&parens))(*SKIP)(*FAIL)'
+                .'|'.self::ECHO.'|=\s*(?:"[^"]*"|\'[^\']*\'|[^\'"=<>\s]+)/s',
+                fn (array $value): string => $escape($value[0]),
+                $match['attributes'],
+            ) ?? $match['attributes'];
+
+            return self::rebuild($match, $attributes);
+        }, $template) ?? $template;
     }
 
     /**
@@ -133,13 +219,13 @@ final class TagScanner
      */
     public static function findDirective(string $attributes, string $directive): ?array
     {
-        $pattern = '/(?:'.self::QUOTED.')(*SKIP)(*FAIL)|(?<=\s)@'.preg_quote($directive, '/').self::PARENS.'?(?=\s|$)/s';
+        $pattern = '/(?(DEFINE)'.self::PARENS.')(?:'.self::QUOTED.')(*SKIP)(*FAIL)|(?<=\s)@'.preg_quote($directive, '/').'(?<expression>\s*(?&parens))?(?=\s|$)/s';
 
         if (! preg_match($pattern, $attributes, $found, PREG_OFFSET_CAPTURE)) {
             return null;
         }
 
-        $parens = $found['parens'][0] ?? '';
+        $parens = trim($found['expression'][0] ?? '');
 
         return [
             'offset' => $found[0][1],
@@ -156,7 +242,7 @@ final class TagScanner
      */
     public static function findClasses(string $attributes): array
     {
-        $pattern = '/(?:'.self::QUOTED.')(*SKIP)(*FAIL)|(?<=\s)class=(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\'|(?<bare>[^\'"=<>\s]+))/s';
+        $pattern = '/(?:'.self::QUOTED.')(*SKIP)(*FAIL)|(?<=\s)(?i:class)\s*=\s*(?:"(?<double>[^"]*)"|\'(?<single>[^\']*)\'|(?<bare>[^\'"=<>\s]+))/s';
 
         preg_match_all($pattern, $attributes, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
 

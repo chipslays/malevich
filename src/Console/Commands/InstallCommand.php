@@ -42,7 +42,13 @@ class InstallCommand extends Command
 
     protected function publishConfig(Filesystem $files): void
     {
-        $exists = $files->exists(config_path('malevich.php'));
+        $path = config_path('malevich.php');
+
+        if ($files->isDirectory($path)) {
+            $this->fail('A directory already exists at config/malevich.php.');
+        }
+
+        $exists = $files->isFile($path);
 
         if ($exists && ! $this->option('force')) {
             $this->components->twoColumnDetail('Config', '<fg=gray>config/malevich.php already exists</>');
@@ -50,7 +56,9 @@ class InstallCommand extends Command
             return;
         }
 
-        $this->callSilently('vendor:publish', ['--tag' => 'malevich:config', '--force' => true]);
+        if ($this->callSilently('vendor:publish', ['--tag' => 'malevich:config', '--force' => true]) !== self::SUCCESS || ! $files->isFile($path)) {
+            $this->fail('Could not publish config/malevich.php.');
+        }
 
         $this->components->twoColumnDetail('Config', '<fg=green>'.($exists ? 'overwritten' : 'published').'</> config/malevich.php');
     }
@@ -65,6 +73,10 @@ class InstallCommand extends Command
         $path = base_path('.vscode/settings.json');
         $settings = [];
 
+        if ($files->isDirectory($path)) {
+            $this->fail('A directory already exists at .vscode/settings.json.');
+        }
+
         if ($files->exists($path)) {
             $settings = json_decode($files->get($path), true);
 
@@ -78,7 +90,11 @@ class InstallCommand extends Command
         }
 
         $files->ensureDirectoryExists(dirname($path));
-        $files->put($path, json_encode(self::vsCodeSettings($settings), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+        $json = json_encode(self::vsCodeSettings($settings), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        if ($json === false || $files->put($path, $json."\n", lock: true) !== strlen($json) + 1) {
+            $this->fail('Could not write .vscode/settings.json.');
+        }
 
         $this->components->twoColumnDetail('VS Code', '<fg=green>Tailwind IntelliSense configured</> .vscode/settings.json');
     }

@@ -41,7 +41,7 @@ No JavaScript, no build step. It works with Tailwind or any other CSS - Malevich
 
 ## Install
 
-You need Laravel 12 (PHP 8.2+) or Laravel 13 (PHP 8.3+).
+You need Laravel 12.75+ on PHP 8.2+ or Laravel 13.45+ on PHP 8.3+.
 
 ```bash
 composer require malevich/malevich

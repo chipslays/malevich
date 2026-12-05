@@ -13,6 +13,8 @@ final class TargetAttribute
 {
     private const PREFIX = 'malevich-target-';
 
+    private const MARKER = '##MALEVICH-TARGET:';
+
     /**
      * @param  array{target: string, name: string}  $attribute
      */
@@ -26,16 +28,6 @@ final class TargetAttribute
      */
     public static function parse(string $name): ?array
     {
-        if (str_starts_with($name, self::PREFIX)) {
-            $encoded = substr($name, strlen(self::PREFIX));
-
-            if ($encoded === '' || strlen($encoded) % 2 !== 0 || ! ctype_xdigit($encoded)) {
-                return null;
-            }
-
-            $name = (string) hex2bin($encoded);
-        }
-
         // Called for every attribute of every component: skip the regex for plain names.
         if (! str_contains($name, ':')) {
             return null;
@@ -66,24 +58,21 @@ final class TargetAttribute
      */
     public static function restore(string $template): string
     {
-        // A precompiler runs on every template: most have nothing to restore.
-        if (! str_contains($template, 'malevich-target-') && ! str_contains($template, 'malevichTarget')) {
+        if (! str_contains($template, self::MARKER) || ! preg_match('/##MALEVICH-TARGET:([a-f0-9]{32})##/', $template, $marker, PREG_OFFSET_CAPTURE)) {
             return $template;
         }
 
-        // Match whole PHP strings so a key-looking fragment inside an
-        // attribute value cannot be rewritten. Only array keys are restored.
-        $strings = '/"(?:\\\\.|[^"\\\\])*"(*SKIP)(*FAIL)|\'(?:\\\\.|[^\'\\\\])*\'(?<key>\\s*=>)?/s';
+        [$text, $offset] = $marker[0];
+        $id = $marker[1][0];
+        $pattern = "/'(malevich-target-h|malevichTargetH)".$id."x((?:[a-f0-9]{2})+)'(?=\s*=>)/";
 
-        return preg_replace_callback($strings, function (array $match): string {
-            if (empty($match['key']) || ! preg_match("/^'(malevich-target-|malevichTarget)([a-f0-9]+)'/", $match[0], $encoded) || strlen($encoded[2]) % 2 !== 0) {
-                return $match[0];
-            }
+        $restored = preg_replace_callback($pattern, function (array $match): string {
+            $name = (string) hex2bin($match[2]);
 
-            $name = (string) hex2bin($encoded[2]);
+            return self::parse($name) === null ? $match[0] : var_export($match[1] === 'malevich-target-h' ? $name : Str::camel($name), true);
+        }, $template, count: $matches);
 
-            return var_export($encoded[1] === self::PREFIX ? $name : Str::camel($name), true).$match['key'];
-        }, $template) ?? $template;
+        return $restored === null || $matches === 0 ? $template : substr_replace($restored, '', $offset, strlen($text));
     }
 
     /**
@@ -92,22 +81,35 @@ final class TargetAttribute
      */
     public static function compile(string $template): string
     {
-        if (! str_contains($template, '[')) {
+        if (! str_contains($template, '[') || ! str_contains($template, ':')) {
             return $template;
         }
 
-        return TagScanner::replaceTags($template, '\s*x[-:][\w\-:.]*', function (array $tag): string {
-            $attributes = preg_replace_callback('/(?:"[^"]*"|\'[^\']*\'|\{\{.*?\}\}|\{!!.*?!!\})(*SKIP)(*FAIL)|(?<=\s)(:?[\w-]+:[\w-]+(?:\.[\w-]+(?:\[[^\[\]\s]*\])?)+)(?==|\s|$)/s', function (array $match): string {
+        // The precompiler can ignore keys in user-authored PHP and Blade expressions.
+        $id = null;
+        $compiled = TagScanner::replaceTags($template, '\s*x[-:][\w\-:.]*', function (array $tag) use ($template, &$id): string {
+            $attributes = preg_replace_callback('/(?:"[^"]*"|\'[^\']*\'|\{\{.*?\}\}|\{!!.*?!!\})(*SKIP)(*FAIL)|(?<=\s)(:?[\w-]+:[\w-]+(?:\.[\w-]+(?:\[[^\[\]\s]*\])?)+)(?==|\s|$)/s', function (array $match) use ($template, &$id): string {
                 $name = $match[1];
                 $bound = str_starts_with($name, ':');
                 $plain = $bound ? substr($name, 1) : $name;
 
-                return str_contains($plain, '[') && self::parse($plain) !== null
-                    ? ($bound ? ':' : '').self::PREFIX.bin2hex($plain)
-                    : $match[0];
+                if (! str_contains($plain, '[') || self::parse($plain) === null) {
+                    return $match[0];
+                }
+
+                if ($id === null) {
+                    $id = hash('xxh128', $template);
+                    while (str_contains($template, $id)) {
+                        $id = hash('xxh128', $id);
+                    }
+                }
+
+                return ($bound ? ':' : '').self::PREFIX.'h'.$id.'x'.bin2hex($plain);
             }, $tag['attributes']) ?? $tag['attributes'];
 
             return TagScanner::rebuild($tag, $attributes);
         });
+
+        return $id === null || $compiled === $template ? $template : self::MARKER.$id.'##'.$compiled;
     }
 }

@@ -22,6 +22,8 @@ return [
         'color',
     ],
 
+    'attribute_bag_macros' => true,
+
     /*
     |--------------------------------------------------------------------------
     | Directive Names

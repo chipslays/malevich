@@ -52,23 +52,17 @@ final class Primitive
      */
     private function resolveTag(?string $as, bool $hasHref): string
     {
-        $tag = $as ?: ($hasHref ? 'a' : 'div');
-
-        if ($hasHref && $tag === 'button') {
-            $tag = 'a';
-        }
+        $tag = $as === null || $as === '' ? ($hasHref ? 'a' : 'div') : strtolower($as);
 
         if (! preg_match('/^[a-zA-Z][a-zA-Z0-9-]*$/', $tag)) {
             throw new InvalidArgumentException("[{$tag}] is not a valid tag name for <x-malevich::primitive as=\"...\">.");
         }
 
-        $tag = strtolower($tag);
-
         if (in_array($tag, self::FORBIDDEN, true)) {
             throw new InvalidArgumentException("<x-malevich::primitive> refuses to render <{$tag}>: it is not a UI element.");
         }
 
-        return $tag;
+        return $hasHref && $tag === 'button' ? 'a' : $tag;
     }
 
     private function resolveAttributes(ComponentAttributeBag $attributes, bool $disabled): ComponentAttributeBag

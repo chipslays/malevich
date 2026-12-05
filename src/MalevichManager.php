@@ -208,7 +208,13 @@ class MalevichManager
 
         $recipe = ($scope[self::SCOPE_VARIABLE] ?? null) instanceof Recipe ? $scope[self::SCOPE_VARIABLE] : null;
 
-        return (new Element($attributes, $target, $scope, $recipe, $this))
+        $element = new Element($attributes, $target, $scope, $recipe, $this);
+
+        if ($slot === null && $class === '' && $merge === [] && $override === []) {
+            return $element;
+        }
+
+        return $element
             ->slot($slot)
             ->classes($class)
             ->merge($merge)

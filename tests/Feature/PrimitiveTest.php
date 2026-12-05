@@ -22,7 +22,8 @@ it('gives buttons type="button" unless another type is passed', function () {
 
 it('turns anything with an href into a link', function () {
     expect($this->render('<x-malevich::primitive href="/a">A</x-malevich::primitive>'))->toBe('<a href="/a">A</a>')
-        ->and($this->render('<x-malevich::primitive as="button" href="/a">A</x-malevich::primitive>'))->toBe('<a href="/a">A</a>');
+        ->and($this->render('<x-malevich::primitive as="button" href="/a">A</x-malevich::primitive>'))->toBe('<a href="/a">A</a>')
+        ->and($this->render('<x-malevich::primitive as="BUTTON" href="/a">A</x-malevich::primitive>'))->toBe('<a href="/a">A</a>');
 });
 
 it('secures links opened in a new tab', function () {
@@ -32,7 +33,9 @@ it('secures links opened in a new tab', function () {
 
 it('disables natively where possible', function () {
     expect($this->render('<x-malevich::primitive as="button" disabled>Go</x-malevich::primitive>'))
-        ->toBe('<button type="button" data-disabled="" disabled="disabled">Go</button>');
+        ->toBe('<button type="button" data-disabled="" disabled="disabled">Go</button>')
+        ->and($this->render('<x-malevich::primitive as="button" disabled="false">Go</x-malevich::primitive>'))
+        ->toBe('<button type="button">Go</button>');
 });
 
 it('disables links with aria and drops the href', function () {

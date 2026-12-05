@@ -77,13 +77,15 @@ final class HtmlTagCompiler
         }
 
         [$class] = $classes;
-        $arguments = $found['arguments'];
-
-        if (preg_match('/\bclass\s*:/', $arguments)) {
-            throw new InvalidArgumentException("Malevich: <{$tag}> has both class=\"...\" and @{$directive}(class: ...). Keep one of them.");
+        $arguments = ConstantExpression::split($found['arguments']);
+        foreach ($arguments as $argument) {
+            if (preg_match('/^class\s*:/', $argument)) {
+                throw new InvalidArgumentException("Malevich: <{$tag}> has both class=\"...\" and @{$directive}(class: ...). Keep one of them.");
+            }
         }
 
-        $replacement = "@{$directive}(".($arguments === '' ? '' : "{$arguments}, ").'class: '.self::expression($tag, $class['value'], $directive).')';
+        $arguments[] = 'class: '.self::expression($tag, $class['value'], $directive);
+        $replacement = "@{$directive}(".implode(', ', $arguments).')';
 
         // The class attribute goes together with the whitespace in front of it.
         $start = $class['offset'];
