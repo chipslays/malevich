@@ -4,6 +4,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Components
+    |--------------------------------------------------------------------------
+    |
+    | The directory where make:malevich creates anonymous Blade components.
+    | A prefix of 'ui' gives them tags such as <x-ui::button>.
+    |
+    */
+
+    'path' => resource_path('views/components'),
+    'prefix' => null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Options
     |--------------------------------------------------------------------------
     |

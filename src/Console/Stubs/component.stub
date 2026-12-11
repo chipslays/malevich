@@ -1,0 +1,15 @@
+{{--
+    <{{ tag }}>{{ label }}</{{ tag }}>
+--}}
+
+@props([
+{{ props }}
+])
+
+@{{ base }}('')
+
+{{ options }}
+
+<div @{{ render }}>
+    {{ $slot }}
+</div>

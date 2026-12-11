@@ -24,6 +24,10 @@
 
 You write **which classes belong to which option**. Malevich picks the right ones and puts them on your HTML. That's the whole idea.
 
+```bash
+php artisan make:malevich button
+```
+
 ```blade
 {{-- resources/views/components/button.blade.php --}}
 @props(['variant' => 'primary', 'size' => 'md'])
@@ -69,7 +73,21 @@ Optionally, publish the config and set up Tailwind autocomplete in VS Code:
 php artisan malevich:install
 ```
 
-To publish just the core configuration, run `php artisan vendor:publish --tag=malevich:config`. See the [configuration guide](docs/13-configuration.md) to add options, rename Blade directives, or disable attribute bag macros. Follow the [getting started guide](docs/01-getting-started.md) to create a Blade template in your application.
+Publish the core configuration.
+
+```bash
+php artisan vendor:publish --tag=malevich:config
+```
+
+See how to add options, rename Blade directives, and disable attribute bag macros in the [configuration guide](docs/13-configuration.md).
+
+Scaffold a Blade component for your application.
+
+```bash
+php artisan make:malevich button
+```
+
+See the walkthrough for filling in and rendering the template in the [getting started guide](docs/01-getting-started.md).
 
 ## What you get
 

@@ -13,6 +13,8 @@ php artisan vendor:publish --tag malevich:config
 
 | Key | Default | What it does |
 |---|---|---|
+| `path` | `resource_path('views/components')` | Directory where `make:malevich` creates anonymous Blade components. |
+| `prefix` | `null` | Optional namespace for the templates in `path`. |
 | `options` | `['variant', 'size', 'color']` | Options with a directive of their own: `@variant`, `@size`, ... [Add yours](#your-own-options). |
 | `directives` | `attributes`, `base`, `option`, `compound`, `cases`, `styled` | Names of the core Blade directives. See [Renaming directives](#renaming-directives). |
 | `attribute_bag_macros` | `true` | Register Malevich's methods on Blade's `$attributes`. See [Attribute bag macros](#attribute-bag-macros). |
@@ -21,6 +23,18 @@ php artisan vendor:publish --tag malevich:config
 | `merge_classes` | `'auto'` | `'auto'`: use tailwind-merge when it's installed. `false`: only remove duplicates. See [Class conflicts](07-tailwind.md#class-conflicts). |
 | `strict` | `env('MALEVICH_STRICT', false)` | Throw on unknown option values. See [Strict mode](10-debugging.md#strict-mode). |
 | `debug` | `env('MALEVICH_DEBUG', false)` | An HTML comment explaining every element. See [Debug mode](10-debugging.md#debug-mode). |
+
+## Application components
+
+Set `path` and `prefix` to create namespaced Blade components in a custom directory.
+
+```php
+// config/malevich.php
+'path' => resource_path('views/ui'),
+'prefix' => 'ui',
+```
+
+Running `php artisan make:malevich forms/input` then writes `resources/views/ui/forms/input.blade.php`, which Blade resolves as `<x-ui::forms.input>`. Laravel still resolves the ordinary component tags for files in `resources/views/components`.
 
 ## Your own options
 

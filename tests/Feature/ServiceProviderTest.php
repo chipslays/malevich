@@ -7,6 +7,8 @@ use Illuminate\View\ComponentAttributeBag;
 it('merges the package configuration', function () {
     expect(config('malevich.default_target'))->toBe('default')
         ->and(config('malevich.options'))->toBe(['variant', 'size', 'color'])
+        ->and(config('malevich.path'))->toBe(resource_path('views/components'))
+        ->and(config('malevich.prefix'))->toBeNull()
         ->and(config('malevich'))->not->toHaveKeys(['components', 'playground']);
 });
 
@@ -26,8 +28,8 @@ it('registers a macro for every option configured in malevich.options', function
 it('boots the Blade engine with only its own commands and assets', function () {
     $commands = Artisan::all();
 
-    expect($commands)->toHaveKey('malevich:install');
-    foreach (['malevich:add', 'make:malevich', 'malevich:lint'] as $command) {
+    expect($commands)->toHaveKeys(['malevich:install', 'make:malevich']);
+    foreach (['malevich:add', 'malevich:lint'] as $command) {
         expect($commands)->not->toHaveKey($command);
     }
 

@@ -67,7 +67,7 @@ More in [Artisan commands](12-commands.md).
 
 ## Your first component
 
-**1. Create the file.** Save a new Blade template at `resources/views/components/badge.blade.php`. Laravel exposes it as `<x-badge>`.
+**1. Create the file.** Run `php artisan make:malevich badge` to scaffold `resources/views/components/badge.blade.php`. Laravel exposes it as `<x-badge>`.
 
 **2. Fill it in.** A badge needs only a color:
 

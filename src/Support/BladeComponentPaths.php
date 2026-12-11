@@ -10,6 +10,46 @@ use Illuminate\View\FileViewFinder;
 /** Resolves the template paths and names already registered with Laravel Blade. */
 final class BladeComponentPaths
 {
+    public static function applicationPath(): ?string
+    {
+        $path = config('malevich.path');
+
+        return is_string($path) && trim($path) !== '' ? $path : null;
+    }
+
+    public static function applicationPrefix(): ?string
+    {
+        $prefix = config('malevich.prefix');
+
+        return is_string($prefix) && $prefix ? $prefix : null;
+    }
+
+    public static function applicationTag(string $name): string
+    {
+        $prefix = self::applicationPrefix();
+
+        return 'x-'.($prefix === null ? '' : $prefix.'::').str_replace(['/', '\\'], '.', $name);
+    }
+
+    public static function registerApplicationDirectory(): void
+    {
+        $path = self::applicationPath();
+
+        if ($path === null || ! is_dir($path)) {
+            return;
+        }
+
+        $prefix = self::applicationPrefix();
+
+        foreach (Blade::getAnonymousComponentPaths() as $registration) {
+            if ($registration['path'] === $path && $registration['prefix'] === $prefix) {
+                return;
+            }
+        }
+
+        Blade::anonymousComponentPath($path, $prefix);
+    }
+
     /**
      * The tag name a component file is used by, without the `x-`
      * (e.g. "button", "forms.input", "ui::badge"), or null when the file is

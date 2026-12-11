@@ -11,6 +11,8 @@ use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\ComponentAttributeBag;
 use InvalidArgumentException;
 use Malevich\Console\Commands\InstallCommand;
+use Malevich\Console\Commands\MakeCommand;
+use Malevich\Support\BladeComponentPaths;
 use Malevich\Support\ComponentTagCompiler;
 use Malevich\Support\HtmlTagCompiler;
 use Malevich\Support\ScopedProps;
@@ -51,12 +53,13 @@ class MalevichServiceProvider extends ServiceProvider
                 __DIR__.'/../config/malevich.php' => config_path('malevich.php'),
             ], 'malevich:config');
 
-            $this->commands([InstallCommand::class]);
+            $this->commands([InstallCommand::class, MakeCommand::class]);
 
             // Tests run in the console too: ->assertSeeClasses() and expect()->toHaveClasses().
             ClassAssertions::register();
         }
 
+        BladeComponentPaths::registerApplicationDirectory();
         $this->registerBladeDirectives();
         $this->registerAttributeBagMacros();
         $this->app->booted(fn () => $this->ensureValidNames());
