@@ -3,7 +3,6 @@
 | Command | What it does |
 |---|---|
 | `php artisan malevich:install` | Sets up the project: config, editor autocomplete. |
-| `php artisan malevich:add button` | Copies a ready-made kit component into the project. |
 | `php artisan make:malevich button` | Creates a component file. |
 | `php artisan malevich:lint` | Finds unknown option values in all views. |
 
@@ -32,29 +31,7 @@ Prefer to do it by hand? Publish the config:
 php artisan vendor:publish --tag malevich:config
 ```
 
-## `malevich:add`
-
-```bash
-php artisan malevich:add button
-php artisan malevich:add button --force    # replace the installed button and group
-php artisan malevich:add                   # pick a kit component from a list
-```
-
-Copies the complete component from the package's [kit](../resources/kit/README.md) into `malevich.components.path`, creating the folder if needed. A fresh `malevich:add button` copies the `button/` directory with `index.blade.php` and `group.blade.php`. The command prints the tags to use, including your configured `components.prefix`.
-
-The installer adapts the kit's directives and dependency tags to your current configuration. For example, `malevich:add input` copies `field` when needed and uses its configured tag in the new input template. An existing dependency is kept unless you explicitly name it with `--force`.
-
-The component is now your source code: customize it directly. Package updates leave your copy alone. Existing files are never overwritten without `--force`; an unknown name lists available kit components. The `.blade.php` suffix is optional.
-
-Kit components use semantic Tailwind colors (`primary`, `danger`, ...) and a `brand` radius. Publish the default tokens once and import them after Tailwind; the command reminds you until `resources/css/vendor/malevich.css` exists:
-
-```bash
-php artisan vendor:publish --tag=malevich:theme
-```
-
-See [theme tokens](../resources/kit/README.md#theme-tokens) for the import and for defining the tokens yourself.
-
-This differs from `make:malevich`, which creates an empty scaffold, and `vendor:publish --tag=malevich:components`, which publishes the internal unstyled primitive.
+For `malevich:add` and the Tailwind theme, see [Malevich Components](https://packagist.org/packages/malevich/components).
 
 ## `make:malevich`
 

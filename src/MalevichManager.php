@@ -81,6 +81,9 @@ class MalevichManager
      */
     private array $componentNames = [];
 
+    /** @var list<Closure(string): string> */
+    private array $bladeSourcePreparers = [];
+
     public function __construct(private readonly Repository $repository)
     {
         $this->recipes = new WeakMap;
@@ -248,6 +251,27 @@ class MalevichManager
         return $this->attributes($attributes, $scope, $target, $slot, $merge, override: $override)->toClasses() !== '';
     }
 
+    /**
+     * Register a source transform during provider boot. The callback also runs
+     * when Malevich reads declarations for linting and the playground.
+     *
+     * @param  Closure(string): string  $prepare
+     */
+    public function prepareBladeSourceUsing(Closure $prepare): void
+    {
+        $this->bladeSourcePreparers[] = $prepare;
+    }
+
+    /** @internal */
+    public function prepareBladeSource(string $source): string
+    {
+        foreach ($this->bladeSourcePreparers as $prepare) {
+            $source = $prepare($source);
+        }
+
+        return $source;
+    }
+
     public function defaultTarget(): string
     {
         return $this->config()['default_target'];
@@ -340,7 +364,7 @@ class MalevichManager
     }
 
     /**
-     * Reset everything to the defaults. Mainly useful in tests.
+     * Reset runtime state. Provider registrations remain active.
      */
     public function flush(): void
     {

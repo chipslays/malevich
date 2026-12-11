@@ -11,7 +11,6 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\ComponentAttributeBag;
 use InvalidArgumentException;
-use Malevich\Console\Commands\AddCommand;
 use Malevich\Console\Commands\InstallCommand;
 use Malevich\Console\Commands\LintCommand;
 use Malevich\Console\Commands\MakeCommand;
@@ -60,11 +59,7 @@ class MalevichServiceProvider extends ServiceProvider
                 __DIR__.'/../resources/views/components' => resource_path('views/vendor/malevich/components'),
             ], 'malevich:components');
 
-            $this->publishes([
-                __DIR__.'/../resources/kit/theme.css' => resource_path('css/vendor/malevich.css'),
-            ], 'malevich:theme');
-
-            $this->commands([AddCommand::class, InstallCommand::class, LintCommand::class, MakeCommand::class]);
+            $this->commands([InstallCommand::class, LintCommand::class, MakeCommand::class]);
 
             // Tests run in the console too: ->assertSeeClasses() and expect()->toHaveClasses().
             ClassAssertions::register();
@@ -122,6 +117,7 @@ class MalevichServiceProvider extends ServiceProvider
             return;
         }
 
+        Blade::prepareStringsForCompilationUsing(static fn (string $source): string => Malevich::prepareBladeSource($source));
         Blade::prepareStringsForCompilationUsing(TargetAttribute::compile(...));
         Blade::precompiler(TargetAttribute::restore(...));
         Blade::precompiler(static fn (string $template): string => TagScanner::escapeLiteralDirectives($template, [

@@ -6,17 +6,17 @@
 
 <p align="center">
   <a href="https://packagist.org/packages/malevich/malevich"><img src="https://img.shields.io/packagist/v/malevich/malevich" alt="Latest version"></a>
-  <a href="https://github.com/chipslays/malevich/actions/workflows/php.yml"><img src="https://github.com/chipslays/malevich/actions/workflows/php.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/malevich/malevich/actions/workflows/php.yml"><img src="https://github.com/malevich/malevich/actions/workflows/php.yml/badge.svg" alt="Tests"></a>
   <a href="https://packagist.org/packages/malevich/malevich"><img src="https://img.shields.io/packagist/php-v/malevich/malevich" alt="PHP version"></a>
   <a href="https://packagist.org/packages/malevich/malevich"><img src="https://img.shields.io/packagist/dt/malevich/malevich" alt="Downloads"></a>
   <a href="llms.txt"><img src="https://img.shields.io/badge/AI%20cookbook-llms.txt-18181b" alt="AI cookbook (llms.txt)"></a>
 </p>
 
 <p align="center">
-  <a href="docs/README.md"><b>Documentation</b></a> ·
-  <a href="docs/01-getting-started.md">Getting started</a> ·
-  <a href="docs/examples.md">Examples</a> ·
-  <a href="docs/cheat-sheet.md">Cheat sheet</a> ·
+  <a href="docs/README.md"><b>Documentation</b></a> |
+  <a href="docs/01-getting-started.md">Getting started</a> |
+  <a href="docs/examples.md">Examples</a> |
+  <a href="docs/cheat-sheet.md">Cheat sheet</a> |
   <a href="llms.txt">LLMs.txt</a>
 </p>
 
@@ -80,13 +80,7 @@ Create your first component and open the [Getting started](docs/01-getting-start
 php artisan make:malevich button
 ```
 
-Or copy the [ready-made kit button](resources/kit/README.md) into your project:
-
-```bash
-php artisan malevich:add button
-```
-
-The command uses your configured components directory and preserves existing files unless `--force` is explicit. The kit button requires Tailwind CSS 4 and the kit's theme tokens: `php artisan vendor:publish --tag=malevich:theme`, then import `vendor/malevich.css` after Tailwind ([details](resources/kit/README.md#theme-tokens)).
+Install [Malevich Components](https://packagist.org/packages/malevich/components) for ready-to-use Blade components and the `malevich:add` command.
 
 ## What you get
 
@@ -106,14 +100,14 @@ Start with [Getting started](docs/01-getting-started.md), then read on in order 
 
 ## Playground and contributing
 
-The repository ships a small Laravel app with the ready-made components in the component playground:
+The repository includes a small Laravel app with example templates for the component playground:
 
 ```bash
 composer install
 composer serve
 ```
 
-Open http://127.0.0.1:8000/malevich. The components live in `resources/kit` - edit one and refresh. The repository app has no Vite build, so it loads Tailwind from a CDN; in your app the playground uses your own build.
+Open http://127.0.0.1:8000/malevich to preview the sample templates. The playground in your application uses your own CSS. See the [components package](https://packagist.org/packages/malevich/components) for development against a local checkout of this repository.
 
 Before sending a pull request:
 

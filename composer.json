@@ -4,10 +4,10 @@
     "keywords": ["laravel", "blade", "components", "variants", "tailwind", "ui", "design-system"],
     "type": "library",
     "license": "MIT",
-    "homepage": "https://github.com/chipslays/malevich",
+    "homepage": "https://github.com/malevich/malevich",
     "support": {
-        "issues": "https://github.com/chipslays/malevich/issues",
-        "source": "https://github.com/chipslays/malevich"
+        "issues": "https://github.com/malevich/malevich/issues",
+        "source": "https://github.com/malevich/malevich"
     },
     "authors": [
         {

@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\ServiceProvider;
 use Illuminate\View\ComponentAttributeBag;
 
 it('merges the package configuration', function () {
@@ -19,4 +21,13 @@ it('registers a macro for every option configured in malevich.options', function
     foreach (config('malevich.options') as $option) {
         expect(ComponentAttributeBag::hasMacro($option))->toBeTrue();
     }
+});
+
+it('boots the framework without loading the component library', function () {
+    $commands = Artisan::all();
+
+    expect($commands)->toHaveKeys(['malevich:install', 'make:malevich', 'malevich:lint'])
+        ->not->toHaveKey('malevich:add')
+        ->and(ServiceProvider::pathsToPublish(group: 'malevich:theme'))->toBe([])
+        ->and(app('view')->exists('malevich::components.button.index'))->toBeFalse();
 });

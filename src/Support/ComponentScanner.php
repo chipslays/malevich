@@ -117,12 +117,19 @@ final class ComponentScanner
         ];
     }
 
+    private function source(string $path): string
+    {
+        $source = Malevich::prepareBladeSource($this->files->get($path));
+
+        return (string) preg_replace('/@verbatim.*?@endverbatim|\{\{--.*?--\}\}/s', '', $source);
+    }
+
     /**
      * Whether the file prints an element with @attributes (outside comments).
      */
     private function usesMalevich(string $path): bool
     {
-        $template = (string) preg_replace('/@verbatim.*?@endverbatim|\{\{--.*?--\}\}/s', '', $this->files->get($path));
+        $template = $this->source($path);
 
         return (bool) preg_match('/(?<!@)@'.preg_quote(Malevich::directive('attributes'), '/').'\b/', $template);
     }
@@ -132,7 +139,7 @@ final class ComponentScanner
      */
     private function read(string $path, Declarations $declarations, int $depth): void
     {
-        $template = (string) preg_replace('/@verbatim.*?@endverbatim|\{\{--.*?--\}\}/s', '', $this->files->get($path));
+        $template = $this->source($path);
 
         $options = Malevich::options();
         $option = Malevich::directive('option');

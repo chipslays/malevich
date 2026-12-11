@@ -20,6 +20,8 @@ use Illuminate\View\ComponentAttributeBag;
  * @method static Recipe recipe(?ComponentAttributeBag $attributes)
  * @method static Element attributes(?ComponentAttributeBag $attributes, array<string, mixed> $scope, ?string $target = null, mixed $slot = null, array<string, mixed> $merge = [], string $class = '', array<string, mixed> $override = [])
  * @method static bool styled(?ComponentAttributeBag $attributes, array<string, mixed> $scope, ?string $target = null, mixed $slot = null, array<string, mixed> $merge = [], array<string, mixed> $override = [])
+ * @method static void prepareBladeSourceUsing(Closure(string): string $prepare)
+ * @method static string prepareBladeSource(string $source)
  * @method static string defaultTarget()
  * @method static string directive(string $role)
  * @method static array<string, string> directives()

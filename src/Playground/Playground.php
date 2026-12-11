@@ -96,7 +96,7 @@ final class Playground
                 continue;
             }
 
-            if (! str_starts_with($name, 'malevich::')) {
+            if ($name !== 'malevich::primitive') {
                 $components[$name] = ['file' => $component['file'], 'options' => $this->ordered($component['options'])];
             }
         }
