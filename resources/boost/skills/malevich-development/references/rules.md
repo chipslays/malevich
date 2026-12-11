@@ -6,9 +6,8 @@
 2. Always-on classes go in `@base` or in a `class="..."` on the element that has `@attributes` - inside a component both come before the option classes. Never combine `@attributes` with `$attributes->class(...)`, `{{ $attributes }}` or `@class` on the same element.
 3. Write full literal class names in maps. Never build them: `'bg-'.$color.'-500'`, `bg-{{ $color }}-500`. Tailwind cannot see them.
 4. Option defaults go in `@props([...])`, and each must be an existing key of that option's map (case-sensitive).
-5. Primitive-based components: `as` is a prop forwarded with `:as="$as"`; do not declare `href`, `target`, `disabled`, `type` in `@props` unless forwarding them.
 6. Inner elements: each `@attributes('x')` needs matching target declarations if it should be styled; a plain tag `class` never reaches it (callers use `x:class="..."` or `<x-slot:x class="...">`).
-9. Match the project: option names, value names, size scale, palette, prefix (`components.prefix`), Tailwind version.
+9. Match the project's option names, value names, size scale, palette, Blade tag prefix, and Tailwind version.
 10. Optional parts (drawn in some variants only): no `@base` for them, all classes in the variants, rendered in `@styled('target') ... @endstyled`. No `hidden` placeholders.
 11. Keep public prop names and values stable when refactoring; do not change rendered classes unless asked.
 
@@ -21,8 +20,6 @@
 - Computing classes per variant in a PHP array inside the component instead of `@cases`.
 - Dynamic class-name concatenation.
 - Encoding a combination as a fake value (`'primary-lg'`) instead of `@compound`.
-- Hardcoding `as="button"` on the primitive inside an overridable component.
-- Declaring `href`/`disabled` in `@props` of a primitive-based component without forwarding.
 - `@attributes` in layouts/pages.
 - Using `'*'` keys where `@base` is clearer.
 - Registering a global directive for an option used in one component (use `@option`).
@@ -36,9 +33,7 @@
 - One option = one concern: `variant` look, `color` hue, `size` dimensions. Cross-effects go to `@compound`.
 - Components that sit side by side (button, input, select) share the same size keys and heights: use a shared partial.
 - Accessibility defaults go to `merge:` so users can override: `role="alert"`, `role="switch"` + `aria-checked`, `type="button"`, `aria-hidden="true"` on decorative icons.
-- Use `data-disabled:` with the primitive for disabled styling.
 - Inner parts (icon, spinner, title, thumb) are targets with the same option names so one prop styles all of them.
-- Interactive element that can be link/button/disabled -> primitive; plain container -> normal tag with `@attributes`.
 - Prefer slots for rich content; same-named slot lets users restyle that part.
 - Add a usage comment at the top of each component: `{{-- <x-name variant="..."> --}}`.
 

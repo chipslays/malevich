@@ -41,10 +41,10 @@ No JavaScript, no build step. It works with Tailwind or any other CSS - Malevich
 
 ## Install
 
-You need Laravel 12.75+ on PHP 8.2+ or Laravel 13.45+ on PHP 8.3+.
+You need Laravel 12 starting at 12.75 on PHP 8.2 or later, or Laravel 13 starting at 13.45 on PHP 8.3 or later. These steps target Malevich 3.x. See the [development guide](development.md) to work from a checkout before the release.
 
 ```bash
-composer require malevich/malevich
+composer require 'malevich/malevich:3.*'
 ```
 
 That's it - Malevich works right away, without any configuration.
@@ -61,22 +61,15 @@ Or publish only what you need:
 
 ```bash
 php artisan vendor:publish --tag malevich:config       # config/malevich.php
-php artisan vendor:publish --tag malevich:components   # the unstyled primitive, to change it
 ```
 
 More in [Artisan commands](12-commands.md).
 
 ## Your first component
 
-To install ready-to-use UI or copy a finished component into your app, use [Malevich Components](https://packagist.org/packages/malevich/components). The example below builds a component from scratch.
+The example below builds an application component from scratch. For ready-to-use buttons and fields, install `malevich/components` once 1.x is available.
 
-**1. Create the file.**
-
-```bash
-php artisan make:malevich badge
-```
-
-You get `resources/views/components/badge.blade.php` with an empty block for every option. You can also create the file by hand - Malevich doesn't care.
+**1. Create the file.** Save a new Blade template at `resources/views/components/badge.blade.php`. Laravel exposes it as `<x-badge>`.
 
 **2. Fill it in.** A badge needs only a color:
 
@@ -142,10 +135,6 @@ When the component renders:
 Because of step 1 -> 2 there is one rule to remember:
 
 > **Declare directives before `@attributes`.** Put them at the top of the file, right after `@props`.
-
-## Try it in a browser
-
-Open `/malevich` in your local app: the [component playground](09-playground.md) shows every component with every value of every option, without any setup.
 
 ---
 

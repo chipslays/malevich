@@ -16,17 +16,11 @@ php artisan vendor:publish --tag malevich:config
 | `options` | `['variant', 'size', 'color']` | Options with a directive of their own: `@variant`, `@size`, ... [Add yours](#your-own-options). |
 | `attribute_bag_macros` | `true` | Register the fluent shortcuts on Blade's attribute bag. Set this to `false` if another package owns those names and use Malevich's directives or `Element`. |
 | `directives` | `attributes`, `base`, `option`, `compound`, `cases`, `styled` | The name of every Malevich directive. [Rename](#renaming-directives) on a clash. |
-| `components.path` | `resource_path('views/components')` | Where `make:malevich` creates components. The optional components package uses this path for copies. |
-| `components.prefix` | `null` | Tag prefix: `null` -> `<x-button>`, `'ui'` -> `<x-ui::button>`. See [Which tag?](12-commands.md#which-tag) |
 | `default_target` | `'default'` | The name of the main element in per-element arrays and `@cases`. |
 | `data_attributes` | `false` | Put `data-component`, `data-variant`, ... on the main element. See [Data attributes](08-javascript.md#data-attributes). |
 | `merge_classes` | `'auto'` | `'auto'`: use tailwind-merge when it's installed. `false`: only remove duplicates. See [Class conflicts](07-tailwind.md#class-conflicts). |
 | `strict` | `env('MALEVICH_STRICT', false)` | Throw on unknown option values. See [Strict mode](10-debugging.md#strict-mode). |
 | `debug` | `env('MALEVICH_DEBUG', false)` | An HTML comment explaining every element. See [Debug mode](10-debugging.md#debug-mode). |
-| `playground.enabled` | `env('MALEVICH_PLAYGROUND')` | The [component playground](09-playground.md). Empty: only in the `local` environment. |
-| `playground.path` | `'malevich'` | The playground's URL. |
-| `playground.middleware` | `['web']` | Middleware for the playground, e.g. `['web', 'auth']`. |
-| `playground.head` | `null` | HTML for the playground's `<head>`. Empty: your app's Vite entries. |
 
 ## Your own options
 
@@ -48,7 +42,7 @@ Now `@radius` works exactly like `@variant`:
 ])
 ```
 
-You also get `$attributes->radius('full')` in the [`$attributes` API](14-attributes-api.md), and new components from `make:malevich` get a `@radius` block.
+You also get `$attributes->radius('full')` in the [`$attributes` API](14-attributes-api.md).
 
 Malevich checks every name on boot and throws a clear error when a name:
 

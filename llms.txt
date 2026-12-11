@@ -6,7 +6,7 @@
 
 Use the rules and snippets to design the component for the host application. Snippets show individual declarations or contracts. Derive the component's markup, public API and visual treatment from its actual call sites and existing design conventions.
 
-- Package `malevich/malevich`. Laravel 12.75+ on PHP 8.2+, or Laravel 13.45+ on PHP 8.3+.
+- Core package `malevich/malevich` 3.x. Laravel 12 from 12.75 on PHP 8.2 or later, or Laravel 13 from 13.45 on PHP 8.3 or later.
 - Components are ordinary Blade files. Read the host app's `config/malevich.php`, component path/prefix, CSS conventions and Tailwind version before writing one.
 - `@attributes` resolves only declarations already executed for this component instance. Use it inside components, on HTML or `<x-…>` tags.
 - Use only directives listed here or configured by the host app. `@case` belongs to Blade's `@switch`. Malevich has `@cases('name', map, when: conditions)`, which takes a map of cases and an optional map of extra conditions.
@@ -204,13 +204,7 @@ For caller input such as `text:value.uppercase.limit[24]="Payment reference"`, d
 
 ## Composition and semantic HTML
 
-Use normal HTML for a fixed semantic root. For a polymorphic root, choose the unstyled primitive and forward the resolved attributes, for example `<x-malevich::primitive :as="$as" @attributes('action', slot: $attributes)>`.
-
-- The unstyled primitive uses `as`, or defaults to `a` with `href` and `div` otherwise. `as="button"` with `href` becomes `a`. An explicit `as="span"` stays `span`. Buttons default to `type="button"` and `_blank` anchors default to `rel="noopener noreferrer"`.
-- `disabled` adds `data-disabled` and uses native `disabled` where supported. Other tags default to `aria-disabled="true"` and `tabindex="-1"`. A disabled anchor drops `href`. Style `data-disabled` for both buttons and links.
-- The primitive renders void elements such as `img` without slot content, validates tag names and rejects tags like `script`, `style` and `iframe`.
-- Forward `href`, `target`, `disabled` and `type` via `@attributes`. If the wrapper declares `disabled` to use it in styling logic, forward it explicitly with `:disabled="$disabled"`. Apply the same rule to every prop the child needs.
-- Compose with your own components using `<x-symbol @attributes('icon') />`. The resolved attributes reach the child as normal Blade inputs. Have the child render its attribute bag. Pass any child option consumed by the wrapper explicitly.
+Use semantic HTML for a fixed root. To forward resolved attributes to another Blade template, put `@attributes` on its component tag and render the attribute bag in the child.
 
 Share identical maps through literal includes. Keep include-only templates outside anonymous component directories and let each consumer own its defaults. In this example the `form` folder owns the shared size map for controls and submit buttons.
 
@@ -258,22 +252,20 @@ Encode the map with `Js::from($classesByVariant)` for a JavaScript expression. K
 
 ## Setup, configuration and Tailwind
 
+These commands target the 3.x release. See `docs/development.md` to work from a checkout.
+
 ```sh
-composer require malevich/malevich
-php artisan make:malevich forms/search
+composer require 'malevich/malevich:3.*'
 ```
 
 - Composer auto-discovers the service provider. Installation works with defaults. `malevich:install` optionally publishes config, merges Tailwind IntelliSense settings into `.vscode/settings.json`, and reports class merging. Use `--no-vscode` to skip editor settings. `--force` replaces an existing config.
-- `make:malevich forms/search` scaffolds an anonymous component under `components.path` using configured options and directive names. `forms.search` and `forms/search.blade.php` are aliases for the name. Remove unused option blocks and fill the defaults and maps. Existing files are preserved unless `--force` is passed.
-- `vendor:publish --tag=malevich:config` is the config-only setup. `vendor:publish --tag=malevich:components` publishes the unstyled primitive under `resources/views/vendor/malevich/components` for an app-specific override. A published view takes precedence over the package view and must be maintained with app code.
+- `vendor:publish --tag=malevich:config` publishes `config/malevich.php`.
 
 | Config key | Default and behavior |
 | --- | --- |
 | `options` | `['variant', 'size', 'color']`. Add `radius` to register `@radius([...])` and `$attributes->radius(...)`. Use `@option` for component-local options. |
 | `attribute_bag_macros` | `true`. Disable on a macro collision and use directives or `Element`. |
 | `directives` | Role-to-name mapping for `attributes`, `base`, `option`, `compound`, `cases`, `styled`. E.g. `'styled' => 'present'` pairs `@present` with `@endpresent`. |
-| `components.path` | `resource_path('views/components')`. Existing configured directories are registered as anonymous components. |
-| `components.prefix` | `null`. `forms/search.blade.php` becomes `<x-forms.search>`, or `<x-ui::forms.search>` with `'ui'`. For exclusively prefixed tags, choose a directory outside Laravel's default component path, e.g. `resource_path('views/ui')`. |
 | `default_target` | `'default'`. Use the new key in explicit root target maps if changed. |
 | `data_attributes` | `false`. Emit root `data-*` hooks when enabled. |
 | `merge_classes` | `'auto'`. Discover a supported Tailwind merger when installed. Set `false` for deduplication only. |
@@ -294,11 +286,6 @@ php artisan make:malevich forms/search
 Facade settings take precedence over config. `mergeClassesUsing(null)` restores config-driven merging.
 
 ## Verify the component
-
-```sh
-php artisan malevich:lint
-php artisan malevich:lint resources/views/admin --format=github
-```
 
 - Lint checks statically readable values on component usages in Blade files, including scoped choices for known targets. By default it scans configured view paths. Pass files or directories for focused checks. Exit code `1` means issues were found. `--format=github` produces CI annotations. Keep literal map keys and literal style includes. Bound and echoed values, computed maps and conditional includes can escape static checking. Use render tests for dynamic values.
 - Enable `MALEVICH_STRICT=true` in local/test config or use the facade. `Malevich\Exceptions\UnknownValueException` identifies the option, value, valid choices and applicable target. Choices declared on other targets or in compound conditions count as known. Unset values and catch-all-only maps pass. A boolean map may declare only one side. Runtime validation checks a target's declared option maps. A prop used only as a compound condition has no map to validate. Conditional-only `@cases` still declares a map for its case option. Validate public input separately when its domain matters beyond styling.

@@ -93,7 +93,6 @@ It checks the value wherever it came from, so a typo in a `@props` default is ca
 Keep it off in production: there an unstyled element is better than an error page.
 
 > [!TIP]
-> Strict mode only sees pages you open. [`malevich:lint`](11-testing.md#catching-typos-before-the-page-is-rendered) checks every view in one go.
 
 ## Still stuck?
 

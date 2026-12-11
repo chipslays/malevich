@@ -1,6 +1,6 @@
 # Examples
 
-Complete components to copy and adapt. Each one shows a few features at once; the comments point to the chapter that explains them. For ready-to-use UI, see [Malevich Components](https://packagist.org/packages/malevich/components).
+These examples show how to build application components with the core API. The comments point to the chapters that explain each feature. For package-managed buttons and form controls, use `malevich/components`.
 
 ## Button
 
@@ -64,7 +64,7 @@ Variants, sizes, a combination, a loading spinner and default attributes.
 <x-button size="lg" type="submit" class="w-full">Sign up</x-button>
 ```
 
-Want it to become a link with `href` and handle `disabled` properly? Build it on the [primitive](06-building-components.md#the-unstyled-primitive).
+Choose the native `button` element for actions and an `a` element with `href` for navigation.
 
 ## Badge
 

@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentAttributeBag;
 use Malevich\Element;
@@ -59,23 +58,6 @@ it('splits multi-line class strings on any whitespace', function () {
     $classes = (new ClassList)->add("inline-flex\n    items-center\tgap-2")->add('items-center');
 
     expect((string) $classes)->toBe('inline-flex items-center gap-2');
-});
-
-it('rejects component names that could leave the components folder', function (string $name) {
-    config(['malevich.components.path' => sys_get_temp_dir().'/malevich-'.uniqid()]);
-
-    $this->artisan('make:malevich', ['name' => $name])->assertFailed();
-})->with(['C:/Windows/evil', 'foo bar', 'a$b', '"']);
-
-it('neutralizes dots in component names', function () {
-    $path = sys_get_temp_dir().'/malevich-'.uniqid();
-    config(['malevich.components.path' => $path]);
-
-    $this->artisan('make:malevich', ['name' => '../../escape'])->assertSuccessful();
-
-    expect($path.'/escape.blade.php')->toBeFile();
-
-    File::deleteDirectory($path);
 });
 
 it('finds @attributes on a component tag with ">" inside a quoted attribute', function () {
@@ -150,4 +132,19 @@ it('releases the previous element in the scope of a compiled tag', function () {
 
     expect($previous->get())->toBeNull()
         ->and($__malevichAttributes->toHtml())->toBe('');
+});
+
+it('rewrites @attributes only inside component tags', function () {
+    $compiled = ComponentTagCompiler::compile(<<<'BLADE'
+        <x-foo a="b" @attributes('icon', merge: ['x' => 'y']) />
+        <span @attributes></span>
+        <x-bar title="mail@attributes.com" />
+        @verbatim <x-baz @attributes /> @endverbatim
+    BLADE);
+
+    expect($compiled)
+        ->toContain("<?php \$__malevichAttributes = \Malevich\Malevich::attributes(\$attributes ?? null, get_defined_vars(), 'icon', merge: ['x' => 'y']); echo \$__malevichAttributes->debugComment(); ?><x-foo a=\"b\" :attributes=\"\$__malevichAttributes->toAttributeBag()\" />")
+        ->toContain('<span @attributes></span>')
+        ->toContain('title="mail@attributes.com"')
+        ->toContain('<x-baz @attributes />');
 });

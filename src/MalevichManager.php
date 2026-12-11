@@ -6,12 +6,11 @@ namespace Malevich;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Filesystem\Filesystem;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\ComponentSlot;
 use Illuminate\View\FileViewFinder;
 use LogicException;
-use Malevich\Support\ComponentScanner;
+use Malevich\Support\BladeComponentPaths;
 use WeakMap;
 
 /**
@@ -55,8 +54,6 @@ class MalevichManager
     private ?bool $strict = null;
 
     private ?bool $debug = null;
-
-    private ?bool $playground = null;
 
     /**
      * Config values read on every render, resolved once.
@@ -151,27 +148,6 @@ class MalevichManager
     }
 
     /**
-     * Turn the component playground on or off, in a service provider's boot():
-     *
-     *     Malevich::playground(app()->isLocal());
-     *
-     * A call here wins over the `playground.enabled` config option.
-     */
-    public function playground(bool $playground = true): void
-    {
-        $this->playground = $playground;
-    }
-
-    /**
-     * Whether the playground was turned on or off from code; null when it
-     * is left to the config.
-     */
-    public function playgroundOverride(): ?bool
-    {
-        return $this->playground;
-    }
-
-    /**
      * The recipe a component declares against its attribute bag.
      */
     public function recipe(?ComponentAttributeBag $attributes): Recipe
@@ -253,7 +229,7 @@ class MalevichManager
 
     /**
      * Register a source transform during provider boot. The callback also runs
-     * when Malevich reads declarations for linting and the playground.
+     * whenever external Blade tooling reads a template through this API.
      *
      * @param  Closure(string): string  $prepare
      */
@@ -316,16 +292,6 @@ class MalevichManager
     }
 
     /**
-     * The Blade tag a component file is available as, e.g. "x-forms.input".
-     */
-    public function componentTag(string $name): string
-    {
-        $prefix = $this->repository->get('malevich.components.prefix');
-
-        return 'x-'.($prefix ? $prefix.'::' : '').str_replace(['/', '\\'], '.', $name);
-    }
-
-    /**
      * The tag name of the component whose template the scope belongs to
      * (e.g. "button", "ui::badge"), or null when it can't be told. Read from
      * the source path Blade records at the end of every compiled view, so it
@@ -347,7 +313,7 @@ class MalevichManager
             $tail = is_file($compiled) ? (string) file_get_contents($compiled, offset: max(0, (int) filesize($compiled) - 2048)) : '';
 
             $this->componentNames[$compiled] = $finder instanceof FileViewFinder && preg_match('/\/\*\*PATH (.+?) ENDPATH\*\*\//', $tail, $match)
-                ? (new ComponentScanner(new Filesystem, $finder))->nameOf($match[1])
+                ? BladeComponentPaths::nameOf($finder, $match[1])
                 : null;
         }
 
@@ -371,7 +337,6 @@ class MalevichManager
         $this->classMerger = null;
         $this->strict = null;
         $this->debug = null;
-        $this->playground = null;
         $this->recipes = new WeakMap;
         $this->componentNames = [];
         $this->flushConfig();

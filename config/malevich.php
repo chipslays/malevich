@@ -47,27 +47,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Components
-    |--------------------------------------------------------------------------
-    |
-    | The directory where `php artisan make:malevich` writes new components.
-    | If it exists, Malevich registers it with Blade as anonymous components.
-    | Subfolders become dots: forms/input.blade.php is <x-forms.input>.
-    |
-    | The prefix only changes the tag, the files stay where they are:
-    |
-    |   'prefix' => null   ->  button.blade.php is <x-button>
-    |   'prefix' => 'ui'   ->  button.blade.php is <x-ui::button>
-    |
-    */
-
-    'components' => [
-        'path' => resource_path('views/components'),
-        'prefix' => null,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Default Target
     |--------------------------------------------------------------------------
     |
@@ -134,29 +113,5 @@ return [
     */
 
     'debug' => env('MALEVICH_DEBUG', false),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Component Playground
-    |--------------------------------------------------------------------------
-    |
-    | A page that renders every component with every value of its options:
-    | http://your-app.test/malevich. Off unless the app runs locally; set
-    | MALEVICH_PLAYGROUND=true or false to decide yourself.
-    |
-    | head - HTML (Blade) for the page's <head>. When null, the page loads the
-    |        same Vite entries as your app (the `input` of vite.config.js), so
-    |        your theme, custom colors, fonts and JS apply to the previews.
-    |        Set it when your CSS comes from somewhere else, e.g.
-    |        '<link rel="stylesheet" href="/css/app.css">'.
-    |
-    */
-
-    'playground' => [
-        'enabled' => env('MALEVICH_PLAYGROUND', false),
-        'path' => 'malevich',
-        'middleware' => ['web'],
-        'head' => null,
-    ],
 
 ];

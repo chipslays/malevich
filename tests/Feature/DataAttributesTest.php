@@ -25,7 +25,7 @@ describe('with data attributes enabled', function () {
     });
 
     it('names the component, also with a prefix', function () {
-        Blade::anonymousComponentPath(__DIR__.'/../fixtures/playground', 'demo');
+        Blade::anonymousComponentPath(__DIR__.'/../fixtures/namespaced', 'demo');
 
         expect($this->render('<x-demo::chip>Go</x-demo::chip>'))->toContain('data-component="demo::chip"');
     });

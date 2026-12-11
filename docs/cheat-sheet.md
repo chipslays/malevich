@@ -191,16 +191,7 @@ For a complete class map in Alpine, resolve it on the server and serialize with 
 // config/malevich.php
 'options' => ['variant', 'size', 'color', 'radius'],
 'directives' => ['styled' => 'present'],
-'components' => [
-    'path' => resource_path('views/ui'),
-    'prefix' => 'ui',
-],
 'merge_classes' => false,
-'playground' => [
-    'enabled' => true,
-    'path' => 'malevich',
-    'middleware' => ['web', 'auth'],
-],
 ```
 
 These settings add `@radius`, rename `@styled` to `@present` with `@endpresent`, and register tags like `<x-ui::save-action>`. With merging disabled, duplicate tokens are still removed.
@@ -211,7 +202,6 @@ use Malevich\Malevich;
 
 Malevich::strict(! app()->isProduction());
 Malevich::debug(app()->isLocal());
-Malevich::playground(app()->isLocal());
 Malevich::mergeClassesUsing(fn (string $classes) => MyMerger::merge($classes));
 ```
 
@@ -219,10 +209,7 @@ Malevich::mergeClassesUsing(fn (string $classes) => MyMerger::merge($classes));
 
 ```bash
 php artisan malevich:install                          # config + editor autocomplete
-php artisan make:malevich button                      # new component
-php artisan malevich:lint                             # find unknown values in all views
 php artisan vendor:publish --tag malevich:config      # publish the config
-php artisan vendor:publish --tag malevich:components  # publish the primitive
 php artisan view:clear                                # after config changes or upgrades
 ```
 
@@ -230,7 +217,6 @@ php artisan view:clear                                # after config changes or 
 
 | | |
 |---|---|
-| `/malevich` | the [component playground](09-playground.md) (local only) |
 | `MALEVICH_DEBUG=true` | an HTML comment explaining every element |
 | `MALEVICH_STRICT=true` | an exception on unknown values |
 | `->assertSeeClasses('a b')` | test classes in any order |

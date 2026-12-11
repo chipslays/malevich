@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace Malevich;
 
 use Closure;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\ComponentAttributeBag;
 use InvalidArgumentException;
 use Malevich\Console\Commands\InstallCommand;
-use Malevich\Console\Commands\LintCommand;
-use Malevich\Console\Commands\MakeCommand;
-use Malevich\Playground\Playground;
 use Malevich\Support\ComponentTagCompiler;
 use Malevich\Support\HtmlTagCompiler;
 use Malevich\Support\ScopedProps;
@@ -55,11 +51,7 @@ class MalevichServiceProvider extends ServiceProvider
                 __DIR__.'/../config/malevich.php' => config_path('malevich.php'),
             ], 'malevich:config');
 
-            $this->publishes([
-                __DIR__.'/../resources/views/components' => resource_path('views/vendor/malevich/components'),
-            ], 'malevich:components');
-
-            $this->commands([InstallCommand::class, LintCommand::class, MakeCommand::class]);
+            $this->commands([InstallCommand::class]);
 
             // Tests run in the console too: ->assertSeeClasses() and expect()->toHaveClasses().
             ClassAssertions::register();
@@ -67,16 +59,7 @@ class MalevichServiceProvider extends ServiceProvider
 
         $this->registerBladeDirectives();
         $this->registerAttributeBagMacros();
-        $this->registerComponentPath();
-
-        // After every provider has booted, so Malevich::playground() in the app's provider counts.
-        $this->app->booted(function () {
-            $this->ensureValidNames();
-
-            if (Playground::enabled() && ! App::routesAreCached()) {
-                Playground::routes();
-            }
-        });
+        $this->app->booted(fn () => $this->ensureValidNames());
     }
 
     protected function registerBladeDirectives(): void
@@ -277,27 +260,6 @@ class MalevichServiceProvider extends ServiceProvider
     private static function storeAttributeMacro(string $name, Closure $macro): void
     {
         ComponentAttributeBag::macro($name, self::$registeredMacros[$name] = $macro);
-    }
-
-    /**
-     * Register the package components as `<x-malevich::...>`, and the
-     * application's components directory as `<x-button>` (or
-     * `<x-ui::button>` when a prefix is configured).
-     */
-    protected function registerComponentPath(): void
-    {
-        $path = config('malevich.components.path');
-
-        // A view namespace, not an anonymous path: Blade searches anonymous paths
-        // even for unprefixed tags, so <x-button> in the app would hit ours.
-        // loadViewsFrom() also checks resources/views/vendor/malevich first,
-        // which is where `vendor:publish --tag malevich:components` puts copies.
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'malevich');
-        Blade::anonymousComponentNamespace('malevich::components', 'malevich');
-
-        if (is_string($path) && is_dir($path)) {
-            Blade::anonymousComponentPath($path, config('malevich.components.prefix') ?: null);
-        }
     }
 
     /**

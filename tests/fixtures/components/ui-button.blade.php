@@ -4,6 +4,6 @@
 @variant(['primary' => 'btn-primary', 'ghost' => 'btn-ghost'])
 @base('icon', 'icon')
 
-<x-malevich::primitive :as="$as" @attributes>
-    <x-malevich::primitive as="span" @attributes('icon') />{{ $slot }}
-</x-malevich::primitive>
+<x-passthrough @attributes>
+    <span @attributes('icon')></span>{{ $slot }}
+</x-passthrough>

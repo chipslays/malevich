@@ -79,7 +79,7 @@ Declare per-target maps with a target name as the first argument, render with `@
 
 ## Building on other components
 
-`@attributes` on a component tag hands classes and attributes to it as `$attributes`. This is how components stack, including on the primitive. The child must print `$attributes`.
+`@attributes` on a component tag hands classes and attributes to it as `$attributes`. This is how components stack. The child must print `$attributes`.
 
 ## `$attributes` API (rarely needed)
 

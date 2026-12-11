@@ -34,12 +34,12 @@ it('publishes the config and configures VS Code', function () {
 });
 
 it('creates no components', function () {
-    $path = sys_get_temp_dir().'/malevich-'.uniqid();
-    config(['malevich.components.path' => $path]);
+    $pattern = resource_path('views/components/*.blade.php');
+    $before = $this->files->glob($pattern);
 
     $this->artisan('malevich:install')->assertSuccessful();
 
-    expect($path)->not->toBeDirectory();
+    expect($this->files->glob($pattern))->toBe($before);
 });
 
 it('builds the IntelliSense pattern from the configured options', function () {

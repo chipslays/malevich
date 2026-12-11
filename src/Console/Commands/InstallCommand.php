@@ -31,11 +31,6 @@ class InstallCommand extends Command
 
         $this->reportClassMerging();
 
-        $this->newLine();
-        $this->line('  <fg=gray>Next:</>');
-        $this->line('  - Create a component: <info>php artisan make:malevich badge</info>');
-        $this->newLine();
-
         return self::SUCCESS;
     }
 

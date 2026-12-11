@@ -10,14 +10,14 @@ use Malevich\MalevichManager;
 /**
  * Makes `@attributes` work inside component tags:
  *
- *     <x-malevich::primitive as="button" @attributes('icon')>
+ *     <x-app-button @attributes('icon')>
  *
  * Blade never runs directives inside `<x-...>` tags, so before the
  * template is compiled the element is resolved right in front of the tag
  * and passed to the child component as its attributes:
  *
  *     <?php $__malevichAttributes = \Malevich\Malevich::attributes($attributes ?? null, get_defined_vars(), 'icon'); echo $__malevichAttributes->debugComment(); ?>
- *     <x-malevich::primitive as="button" :attributes="$__malevichAttributes->toAttributeBag()">
+ *     <x-app-button :attributes="$__malevichAttributes->toAttributeBag()">
  *
  * Resolving it in plain PHP keeps any quotes in the arguments out of the
  * attribute value, and resolves the element once instead of twice.

@@ -2,32 +2,12 @@
 
 ## Before writing a component
 
-1. Read `config/malevich.php` (`options`, `components.path`, `components.prefix`) and the existing components in that folder. Match naming, option and value names, palette, token style (`zinc` vs `gray`).
+1. Read `config/malevich.php` (`options` and `directives`) and the application’s existing Blade components. Match naming, option and value names, palette, token style (`zinc` vs `gray`).
 2. Check whether a similar component exists; extend it instead of duplicating.
 3. Check the Tailwind major version (v3/v4 syntax differences) and match it.
-4. Scaffold: `php artisan make:malevich name` (or by hand). Delete unused blocks.
-5. Start from the closest existing component in the project, or scaffold a new one with `php artisan make:malevich name`.
+4. Create the Blade template in the application’s component directory.
+5. Start from the closest existing component in the project, or create a template with the same conventions.
 6. Verify with the checklist below.
-
-## `make:malevich`
-
-```bash
-php artisan make:malevich button          # <components.path>/button.blade.php
-php artisan make:malevich forms/input     # forms/input.blade.php (forms.input also works)
-php artisan make:malevich button --force  # overwrite
-```
-
-Scaffolds a `@props` entry (default `null`) and an empty map for every option in config (including custom), plus an empty `@base`. Never overwrites without `--force`. Tag depends on `components.prefix`:
-
-| prefix | file in `components.path` | tag |
-|---|---|---|
-| `null` | `button.blade.php` | `<x-button>` |
-| `null` | `forms/input.blade.php` | `<x-forms.input>` |
-| `'ui'` | `button.blade.php` | `<x-ui::button>` |
-
-A prefix adds a tag, it doesn't remove the plain one: while `components.path` is `resources/views/components`, Laravel still serves the file as `<x-button>` too. For prefix-only tags use a folder of their own, e.g. `'path' => resource_path('views/ui'), 'prefix' => 'ui'`.
-
-Config defaults: `options` = `['variant','size','color']`, `directives` = `attributes`, `base`, `option`, `compound`, `cases`, `styled` (each renamable), `components.path` = `resource_path('views/components')`, `components.prefix` = `null`, `default_target` = `'default'`, `data_attributes` = `false`, `merge_classes` = `'auto'`. Publish with `php artisan vendor:publish --tag malevich:config`.
 
 ## Converting an existing component
 
@@ -111,10 +91,9 @@ Add custom option names to the first pattern.
 - [ ] No dynamic class-name concatenation.
 - [ ] Each `@attributes('x')` has matching `@base('x', ...)` / option maps if it needs styling.
 - [ ] No leaked option attributes in the output (`variant="..."`).
-- [ ] Accessibility defaults in `merge:`; `data-disabled:` used with the primitive.
+- [ ] Native accessibility attributes are forwarded to the element that owns them.
 - [ ] Usage comment at the top of the file.
 - [ ] Rendered once to confirm output, e.g. `$this->blade('<x-button variant="outline" size="sm">Go</x-button>')->assertSeeClasses('border border-gray-300')`, or open it in the app after `php artisan view:clear`.
-- [ ] `php artisan malevich:lint` passes after adding, renaming or removing option values.
 - [ ] If tailwind-merge isn't installed and users will override `class`, mention the conflict caveat.
 
 ## Troubleshooting

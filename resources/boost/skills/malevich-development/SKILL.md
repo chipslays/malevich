@@ -1,6 +1,6 @@
 ---
 name: malevich-development
-description: Build and edit variant-driven Blade components with Malevich (@base, @variant, @color, @size, @option, @cases, @compound, @attributes). Activate when creating or changing Blade components in resources/views/components, building UI kit components (button, badge, alert, card, input, modal), adding variants/sizes/colors to a component, converting $attributes->class([...]) ternaries, using <x-malevich::primitive>, running make:malevich, or when a Blade file contains @attributes or @variant.
+description: Build and edit variant-driven Blade components with Malevich (@base, @variant, @color, @size, @option, @cases, @compound, @attributes). Activate when creating or changing Blade components in resources/views/components, building UI kit components (button, badge, alert, card, input, modal), adding variants/sizes/colors to a component, converting $attributes->class([...]) ternaries, or when a Blade file contains @attributes or @variant.
 ---
 
 # Malevich Development
@@ -63,9 +63,7 @@ Never write `$color` in the markup: `@attributes` reads the option from `@props`
 ```
 
 ```bash
-php artisan make:malevich button
 php artisan vendor:publish --tag malevich:config
-php artisan vendor:publish --tag malevich:components
 php artisan view:clear     # after config changes or package upgrade
 ```
 
@@ -85,12 +83,9 @@ php artisan view:clear     # after config changes or package upgrade
 | Children react to the parent's option | `'data_attributes' => true` + `group-data-[variant=x]:` |
 | Switch an option in the browser (Alpine) | `data-*` variants in the maps + `x-bind:data-x`, or `{{ Js::from($attributes->classesFor('variant')) }}` + `x-bind:class="classes[variant]"` |
 | Test a component's classes | `->assertSeeClasses('a b')` / `expect($html)->toHaveClasses(...)` |
-| See every component with every option value | open `/malevich` locally (component playground; `MALEVICH_PLAYGROUND`) |
-| Find unknown option values in all views (CI) | `php artisan malevich:lint` (`--format=github`) |
 | Style an inner element | target: `@size('icon', [...])` + `@attributes('icon')` |
 | Let users style an inner element | named slot with the same name as the target |
 | Default attributes / a11y | `@attributes(merge: [...])` |
-| Link/button/disabled behaviour for free | `<x-malevich::primitive :as="$as" @attributes>` |
 | Build on another component | `<x-other @attributes />` |
 
 ## Essential rules
@@ -98,13 +93,11 @@ php artisan view:clear     # after config changes or package upgrade
 - Directives before `@attributes`; always-on classes in `@base` or the element's own `class=""`.
 - Full literal class names only; never `'bg-'.$color.'-500'`.
 - Every `@props` default of an option must exist as a key in its map.
-- With the primitive: pass `:as="$as"`; do not put `href`, `target`, `disabled`, `type` in `@props`.
 - Match the project's existing component conventions, prefix and Tailwind version.
 
 ## References (read when relevant)
 
-- [references/workflow.md](references/workflow.md): steps before writing, `make:malevich`, config, converting old components, tailwind-merge, verification checklist, troubleshooting.
+- [references/workflow.md](references/workflow.md): steps before writing, configuration, converting old components, tailwind-merge, verification checklist, troubleshooting.
 - [references/directives.md](references/directives.md): all directives, class map rules (booleans, enums, `null`), `@compound`, where values come from, custom options, shared partials.
 - [references/ui-and-targets.md](references/ui-and-targets.md): all `@attributes` forms, `merge:`, inner elements, named slots, building on other components, `$attributes` API.
-- [references/primitive.md](references/primitive.md): `<x-malevich::primitive>` behaviour and building buttons/links on it.
 - [references/rules.md](references/rules.md): hard rules, anti-patterns, design principles, project rules advice. Read before finishing any component.

@@ -19,7 +19,7 @@ Malevich lets you build Blade components with variants - `primary` / `outline`, 
 
 ## Start here
 
-New to Malevich? Read these three pages in order. Twenty minutes, and you know everything you need for most components.
+These guides cover the `malevich/malevich` 3.x core. The `malevich/components` package adds ready-to-use UI and its Tailwind theme.
 
 1. [Getting started](01-getting-started.md) - install it and build your first component.
 2. [Classes for options](02-classes.md) - `@base`, `@variant`, `@size`, `@color` and `@option`.
@@ -29,16 +29,15 @@ New to Malevich? Read these three pages in order. Twenty minutes, and you know e
 
 4. [`@attributes` in detail](04-attributes.md) - what ends up on the element, default attributes.
 5. [Inner elements](05-inner-elements.md) - style the icon, the title, the spinner; named slots; optional parts.
-6. [Building components](06-building-components.md) - components on top of components, the unstyled primitive, shared styles.
+6. [Building components](06-building-components.md) - components on top of components and shared styles.
 7. [Tailwind](07-tailwind.md) - class conflicts and editor autocomplete.
 8. [JavaScript and CSS hooks](08-javascript.md) - data attributes, switching variants with Alpine.
 
 ## Tools
 
-9. [Component playground](09-playground.md) - every component with every variant on one page.
 10. [Debugging](10-debugging.md) - debug mode and strict mode.
-11. [Testing and CI](11-testing.md) - class assertions and `malevich:lint`.
-12. [Artisan commands](12-commands.md) - `malevich:install`, `make:malevich`, `malevich:lint`.
+11. [Testing and CI](11-testing.md) - class assertions for rendered HTML.
+12. [Artisan commands](12-commands.md) - `malevich:install` and configuration publishing.
 
 ## Reference
 
@@ -48,3 +47,4 @@ New to Malevich? Read these three pages in order. Twenty minutes, and you know e
 - [Examples](examples.md) - complete components to copy.
 - [Cheat sheet](cheat-sheet.md) - everything on one screen.
 - [FAQ and troubleshooting](faq.md) - when something doesn't work.
+- [Development and releases](development.md) - work on both checkouts and run the cross-package checks.
