@@ -10,6 +10,25 @@
 <div x-bind:class="'{{ $attributes->for('panel')->toClasses() }}'">
 ```
 
+## Using `Element` without macros
+
+With `attribute_bag_macros` set to `false`, construct an `Element` from the component's original `$attributes` bag. Its methods work independently of the macros on Laravel's attribute bag. In this example, `@size` and `@color` still declare the class maps.
+
+```blade
+@props(['size' => 'lg'])
+@size(['sm' => 'text-sm', 'lg' => 'text-lg'])
+@color('icon', ['gray' => 'text-gray-500'])
+
+@php($element = new \Malevich\Element($attributes))
+
+<button {{ $element->option('size', $size) }}>
+    <svg {{ $element->for('icon')->option('color', 'gray')->merge(['aria-hidden' => 'true']) }}></svg>
+    {{ $slot }}
+</button>
+```
+
+Pass values read by `@props` explicitly, as with `$size` above. To let Blade resolve those values automatically, use `@attributes` on the root or `@attributes('icon')` on the inner element. See [Attribute bag macros](13-configuration.md#attribute-bag-macros) for ways to resolve a name collision.
+
 ## Methods
 
 | Method | What it does |

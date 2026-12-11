@@ -194,7 +194,11 @@ For a complete class map in Alpine, resolve it on the server and serialize with 
 'merge_classes' => false,
 ```
 
-These settings add `@radius`, rename `@styled` to `@present` with `@endpresent`, and register tags like `<x-ui::save-action>`. With merging disabled, duplicate tokens are still removed.
+These settings add `@radius`, rename `@styled` to `@present` with `@endpresent`, and disable Tailwind conflict resolution. Duplicate classes are still removed.
+
+- For a core directive collision, rename the role in `directives`.
+- If `size()` is taken, remove `size` from `options` and use `@option('size', [...])` and `$attributes->option('size', 'lg')` to keep the `size` prop.
+- If a fixed macro such as `for()` is taken, set `'attribute_bag_macros' => false` and use `@attributes('icon')` or `(new \Malevich\Element($attributes))->for('icon')`. See [Attribute bag macros](13-configuration.md#attribute-bag-macros).
 
 ```php
 // AppServiceProvider::boot(): a call in code wins over the config

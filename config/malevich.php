@@ -9,10 +9,13 @@ return [
     |
     | An option is a prop that picks classes: <x-button variant="ghost">.
     | Every name listed here gets its own Blade directive that declares the
-    | class map (@variant([...])) and a method on the attribute bag
-    | ($attributes->variant('ghost')). Add your own: 'radius', 'shadow', ...
+    | class map (@variant([...])). When attribute bag macros are enabled, it
+    | also gets a shortcut like $attributes->variant('ghost').
+    | Add your own options, such as 'radius' or 'shadow'.
     |
-    | Any other name works through @option('name', [...]).
+    | If the size() macro name is taken, remove 'size' from this list and
+    | declare @option('size', [...]) in the component. Call it with
+    | $attributes->option('size', 'lg') and keep <x-button size="lg">.
     |
     */
 
@@ -22,17 +25,15 @@ return [
         'color',
     ],
 
-    'attribute_bag_macros' => true,
-
     /*
     |--------------------------------------------------------------------------
     | Directive Names
     |--------------------------------------------------------------------------
     |
-    | The name of every directive Malevich registers, by what it does. Rename
-    | any of them if it collides with a directive of your own or of another
-    | package - Malevich checks the names on boot and tells you about a clash.
-    | Run `php artisan view:clear` after changing them.
+    | Rename a built-in Malevich directive by its role. For example, set
+    | 'option' => 'malevichOption' to resolve a clash with another @option.
+    | This mapping only affects Blade directives. Options such as @size get
+    | their names from 'options'. Run `php artisan view:clear` after renaming.
     |
     */
 
@@ -44,6 +45,22 @@ return [
         'cases' => 'cases',
         'styled' => 'styled',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Attribute Bag Macros
+    |--------------------------------------------------------------------------
+    |
+    | Add shortcuts to Blade's $attributes, including for(), use(), option(),
+    | classesFor(), and one method per option, such as variant() or size().
+    | Set this to false to skip all Malevich macro registrations, for example
+    | if your app already defines for(), whose name is fixed in Malevich.
+    | Use Blade directives or (new \Malevich\Element($attributes))->for('icon')
+    | to render Malevich attributes without the shortcuts.
+    |
+    */
+
+    'attribute_bag_macros' => true,
 
     /*
     |--------------------------------------------------------------------------

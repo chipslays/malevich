@@ -230,7 +230,7 @@ Use directives for normal markup. Use `Malevich\Element` when PHP needs the reso
 @endphp
 ```
 
-- Entry methods on the original Blade bag are `for($target)`, `use($choices)`, `use($target, $choices)`, `option($name, $value)`, `classesFor($option, $values = null)` and each configured option method, e.g. `size('lg')`.
+- When `attribute_bag_macros` is enabled, entry methods on the original Blade bag are `for($target)`, `use($choices)`, `use($target, $choices)`, `option($name, $value)`, `classesFor($option, $values = null)` and each configured option method, e.g. `size('lg')`.
 - Element builders return a new instance. Use `for`, `slot`, `use`, `option`, option shortcuts, `classes($string)` for element-local classes, `merge` and `override`. Read with `modifiers($attribute)`, `toClasses()`, `toAttributeBag()`, `toHtml()` or bag methods like `get`, `has`, `only` and `except`.
 - Bag shortcuts lack Blade template scope. Pass needed props explicitly. Use `->slot($heading)` to attach a slot. Explicit choices outrank slot and targeted choices, so choose `@attributes('heading')` when the heading should inherit shared props while remaining overridable. Start with a Malevich entry method before calling native bag `merge`, `only` or `except`.
 - Fluent shortcuts find declarations on the original attribute bag. If you need both classes and a subset of attributes, resolve first, then filter, for example `$attributes->for('panel')->slot($attributes)->only(['class', 'id'])`. A bag produced by native `$attributes->only(...)` contains the selected input attributes and has its own identity.
@@ -263,9 +263,9 @@ composer require 'malevich/malevich:3.*'
 
 | Config key | Default and behavior |
 | --- | --- |
-| `options` | `['variant', 'size', 'color']`. Add `radius` to register `@radius([...])` and `$attributes->radius(...)`. Use `@option` for component-local options. |
-| `attribute_bag_macros` | `true`. Disable on a macro collision and use directives or `Element`. |
-| `directives` | Role-to-name mapping for `attributes`, `base`, `option`, `compound`, `cases`, `styled`. E.g. `'styled' => 'present'` pairs `@present` with `@endpresent`. |
+| `options` | `['variant', 'size', 'color']`. Add `radius` to register `@radius([...])` and, with macros enabled, `$attributes->radius(...)`. To drop the `size` shortcut while keeping the prop, remove `size` from this list and use `@option('size', [...])` and `$attributes->option('size', 'lg')`. |
+| `directives` | Role-to-name mapping for core Blade directives. E.g. `'option' => 'malevichOption'` renames `@option` and leaves `$attributes->option(...)` available with macros enabled. |
+| `attribute_bag_macros` | `true`. Set to `false` to skip all Malevich macro registrations on `ComponentAttributeBag`, e.g. if `for()` is already taken. Use directives or `(new \Malevich\Element($attributes))->for('icon')->option('size', 'lg')`. |
 | `default_target` | `'default'`. Use the new key in explicit root target maps if changed. |
 | `data_attributes` | `false`. Emit root `data-*` hooks when enabled. |
 | `merge_classes` | `'auto'`. Discover a supported Tailwind merger when installed. Set `false` for deduplication only. |

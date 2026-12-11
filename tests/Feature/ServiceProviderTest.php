@@ -35,7 +35,7 @@ it('boots the Blade engine independently of the component library', function () 
         expect(ServiceProvider::pathsToPublish(group: $tag))->toBe([]);
     }
 
-    expect(config('malevich-components'))->toBeNull()
+    expect(config('malevich.components'))->toBeNull()
         ->and(app('view')->exists('malevich::components.primitive'))->toBeFalse();
     $this->get('/malevich')->assertNotFound();
 });

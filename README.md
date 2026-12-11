@@ -74,7 +74,7 @@ Optionally, publish the config and set up Tailwind autocomplete in VS Code:
 php artisan malevich:install
 ```
 
-To publish just the core configuration, run `php artisan vendor:publish --tag=malevich:config`. Follow the [getting started guide](docs/01-getting-started.md) to create a Blade template in your application.
+To publish just the core configuration, run `php artisan vendor:publish --tag=malevich:config`. See the [configuration guide](docs/13-configuration.md) to add options, rename Blade directives, or disable attribute bag macros. Follow the [getting started guide](docs/01-getting-started.md) to create a Blade template in your application.
 
 ## What you get
 
