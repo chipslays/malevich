@@ -67,8 +67,6 @@ More in [Artisan commands](12-commands.md).
 
 ## Your first component
 
-The example below builds an application component from scratch. For ready-to-use buttons and fields, install `malevich/components` once 1.x is available.
-
 **1. Create the file.** Save a new Blade template at `resources/views/components/badge.blade.php`. Laravel exposes it as `<x-badge>`.
 
 **2. Fill it in.** A badge needs only a color:

@@ -19,7 +19,7 @@ Malevich lets you build Blade components with variants - `primary` / `outline`, 
 
 ## Start here
 
-These guides cover the `malevich/malevich` 3.x core. The `malevich/components` package adds ready-to-use UI and its Tailwind theme.
+These guides cover `malevich/malevich` 3.x.
 
 1. [Getting started](01-getting-started.md) - install it and build your first component.
 2. [Classes for options](02-classes.md) - `@base`, `@variant`, `@size`, `@color` and `@option`.

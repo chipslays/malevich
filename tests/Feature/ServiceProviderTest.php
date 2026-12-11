@@ -23,7 +23,7 @@ it('registers a macro for every option configured in malevich.options', function
     }
 });
 
-it('boots the Blade engine independently of the component library', function () {
+it('boots the Blade engine with only its own commands and assets', function () {
     $commands = Artisan::all();
 
     expect($commands)->toHaveKey('malevich:install');

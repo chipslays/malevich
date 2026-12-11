@@ -57,11 +57,6 @@ No ternaries, no `$attributes->class([...])` chains, no JavaScript, no build ste
 
 Malevich 3 supports Laravel 12 starting at 12.75 on PHP 8.2 or later, and Laravel 13 starting at 13.45 on PHP 8.3 or later.
 
-| Package | Use it for |
-| --- | --- |
-| `malevich/malevich` 3.x | Blade directives, class variants, attribute resolution, and runtime diagnostics. |
-| `malevich/components` 1.x | The separate UI library and its tools. Composer pulls in the core. |
-
 This README describes the 3.x source. Use the command below once 3.x is available on Packagist. Until then, use the [local development setup](docs/development.md).
 
 ```bash
@@ -98,8 +93,6 @@ From the core checkout, install dependencies and run the checks.
 composer install
 composer check
 ```
-
-To try a core change against the component library, keep both checkouts side by side as `malevich/` and `components/`, then run `composer dev:link` from `components/`. PHP and Blade changes in `malevich/` are picked up on the next test run or Workbench reload. [Development guide](docs/development.md)
 
 Run checks separately when working on a change.
 

@@ -1,6 +1,6 @@
 # Examples
 
-These examples show how to build application components with the core API. The comments point to the chapters that explain each feature. For package-managed buttons and form controls, use `malevich/components`.
+These examples show how to build application components with the core API. The comments point to the chapters that explain each feature.
 
 ## Button
 
