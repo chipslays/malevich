@@ -24,10 +24,6 @@
 
 You write **which classes belong to which option**. Malevich picks the right ones and puts them on your HTML. That's the whole idea.
 
-```bash
-php artisan make:malevich button
-```
-
 ```blade
 {{-- resources/views/components/button.blade.php --}}
 @props(['variant' => 'primary', 'size' => 'md'])
