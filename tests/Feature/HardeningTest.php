@@ -140,3 +140,14 @@ it('keeps memoized results per element', function () {
         ->and($small->toClasses())->toBe('s')
         ->and((string) $small->merge(['id' => 'x']))->toBe('class="s" id="x"');
 });
+
+it('releases the previous element in the scope of a compiled tag', function () {
+    $bag = new ComponentAttributeBag;
+    $__malevichAttributes = Malevich::attributes($bag, get_defined_vars());
+    $previous = WeakReference::create($__malevichAttributes);
+
+    $__malevichAttributes = Malevich::attributes($bag, get_defined_vars());
+
+    expect($previous->get())->toBeNull()
+        ->and($__malevichAttributes->toHtml())->toBe('');
+});

@@ -208,17 +208,25 @@ class MalevichManager
 
         $recipe = ($scope[self::SCOPE_VARIABLE] ?? null) instanceof Recipe ? $scope[self::SCOPE_VARIABLE] : null;
 
+        // A compiled tag keeps its last element in this variable. Storing it
+        // in the new element's scope would keep every earlier render alive.
+        unset($scope[self::ATTRIBUTES_VARIABLE]);
+
         $element = new Element($attributes, $target, $scope, $recipe, $this);
 
-        if ($slot === null && $class === '' && $merge === [] && $override === []) {
-            return $element;
+        if ($slot !== null) {
+            $element = $element->slot($slot);
         }
 
-        return $element
-            ->slot($slot)
-            ->classes($class)
-            ->merge($merge)
-            ->override($override);
+        if ($class !== '') {
+            $element = $element->classes($class);
+        }
+
+        if ($merge !== []) {
+            $element = $element->merge($merge);
+        }
+
+        return $override === [] ? $element : $element->override($override);
     }
 
     /**

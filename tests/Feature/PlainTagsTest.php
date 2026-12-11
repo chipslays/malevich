@@ -96,3 +96,23 @@ it('handles HTML class whitespace and PHP trailing commas or quoted colons', fun
 
     expect($html)->toBe('<b class="sample" title="class: sample"></b>');
 });
+
+it('resolves attributes on a raw text tag and preserves literal directives in its contents', function (string $tag) {
+    $html = $this->render(<<<BLADE
+        @php(\$attributes = new Illuminate\View\ComponentAttributeBag)
+        @base('base')
+        <{$tag} class="sample" data-source="@attributes" @attributes(merge: ['title' => 'a > b'])>@attributes @base('text') <i @attributes></i></{$tag}>
+        BLADE);
+
+    expect($html)->toBe("<{$tag} data-source=\"@attributes\" class=\"base sample\" title=\"a &gt; b\">@attributes @base('text') <i @attributes></i></{$tag}>");
+})->with(['script', 'style', 'textarea', 'Title']);
+
+it('recognizes a template with props and a renderer on a raw text tag', function () {
+    $html = $this->render(<<<'BLADE'
+        @php($active = 'false')
+        @props(['active' => false])
+        <textarea @attributes(merge: ['data-state' => $active ? 'on' : 'off'])></textarea>
+        BLADE);
+
+    expect($html)->toBe('<textarea data-state="off"></textarea>');
+});

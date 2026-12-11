@@ -103,9 +103,13 @@ final class Recipe
                     $conditions = $when;
 
                     if ($value !== '*') {
-                        $conditions[$option] = array_key_exists($option, $when)
-                            ? array_values(array_filter((array) $when[$option], fn (mixed $expected) => self::conditionKey($expected) === (string) $value))
-                            : $value;
+                        if (array_key_exists($option, $when)) {
+                            $expected = $when[$option];
+                            $expected = is_array($expected) ? $expected : [$expected];
+                            $conditions[$option] = array_values(array_filter($expected, fn (mixed $choice) => self::conditionKey($choice) === (string) $value));
+                        } else {
+                            $conditions[$option] = $value;
+                        }
                     }
 
                     $this->compound($target, $conditions, $classes);

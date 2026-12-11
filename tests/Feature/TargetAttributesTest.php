@@ -150,6 +150,57 @@ it('supports targeted false values without falling back to true', function () {
     expect((new Element($bag, 'icon', ['active' => true]))->toClasses())->toBe('off');
 });
 
+it('prefers the exact option name within a source and aliases within the usual source order', function () {
+    $bag = new ComponentAttributeBag([
+        'font-size' => 'plain-alias',
+        'icon:font-size' => 'target-alias',
+    ]);
+    $classes = [
+        'plain-alias' => 'plain',
+        'target-alias' => 'target',
+        'exact' => 'exact',
+        'scope' => 'scope',
+        'slot' => 'slot',
+        'explicit' => 'explicit',
+    ];
+    Malevich::recipe($bag)->option('fontSize', $classes)->option('fontSize', 'icon', $classes);
+
+    $icon = new Element($bag, 'icon', ['fontSize' => 'scope']);
+    $slot = new ComponentAttributeBag(['font-size' => 'slot']);
+
+    expect((new Element($bag))->toHtml())->toBe('class="plain"')
+        ->and((new Element($bag, scope: ['fontSize' => 'scope']))->toClasses())->toBe('scope')
+        ->and($icon->toClasses())->toBe('target')
+        ->and($icon->slot($slot)->toHtml())->toBe('class="slot"')
+        ->and($icon->slot($slot)->option('fontSize', 'explicit')->toClasses())->toBe('explicit');
+
+    $bag->setAttributes($bag->getAttributes() + ['fontSize' => 'exact', 'icon:fontSize' => 'exact']);
+    $slot->setAttributes($slot->getAttributes() + ['fontSize' => 'exact']);
+
+    expect((new Element($bag))->toClasses())->toBe('exact')
+        ->and((new Element($bag, 'icon'))->toClasses())->toBe('exact')
+        ->and((new Element($bag, 'icon'))->slot($slot)->toClasses())->toBe('exact');
+});
+
+it('refreshes the ordered target index when the input changes and reads current values', function () {
+    $bag = new ComponentAttributeBag(['icon:label.first' => 'first', 'icon:label.last' => 'last']);
+    Malevich::recipe($bag)->base('icon', 'icon');
+
+    $icon = new Element($bag, 'icon');
+    expect($icon->modifiers('label'))->toBe(['last' => true])
+        ->and($icon->toHtml())->toBe('class="icon" label="last"');
+
+    $bag->setAttributes(['icon:label.first' => 'old', 'icon:label.last' => 'current']);
+    expect((new Element($bag, 'icon'))->toHtml())->toBe('class="icon" label="current"');
+
+    $bag->setAttributes(['icon:label.last' => 'last', 'icon:label.first' => 'first']);
+    expect((new Element($bag, 'icon'))->modifiers('label'))->toBe(['first' => true]);
+
+    $bag->setAttributes(['unrelated:label' => 'other', 'icon:title.new' => 'new']);
+    expect((new Element($bag, 'icon'))->toHtml())->toBe('class="icon" title="new"')
+        ->and((new Element($bag))->toHtml())->toBe('unrelated:label="other"');
+});
+
 it('accepts modifiers without brackets and valueless targeted flags', function () {
     expect($this->render('<x-target-props icon:trailing.rounded icon:class="custom-icon" />'))
         ->toContain('custom-icon', '&quot;rounded&quot;:true', 'trailing="trailing"');

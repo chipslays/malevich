@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Malevich\Support;
 
 use Illuminate\Support\Str;
+use Illuminate\View\ComponentAttributeBag;
+use WeakMap;
 
 /**
  * A target:attribute name, optionally followed by .modifier[argument].
@@ -14,6 +16,14 @@ final class TargetAttribute
     private const PREFIX = 'malevich-target-';
 
     private const MARKER = '##MALEVICH-TARGET:';
+
+    /**
+     * @var WeakMap<ComponentAttributeBag, array{
+     *     list<array-key>,
+     *     array<array-key, array{target: string, name: string, modifiers: array<string, string|bool|null>}>
+     * }>|null
+     */
+    private static ?WeakMap $indexes = null;
 
     /**
      * @param  array{target: string, name: string}  $attribute
@@ -37,19 +47,59 @@ final class TargetAttribute
             return null;
         }
 
-        preg_match_all('/\.([\w-]+)(?:\[([^\[\]]*)\])?/', $match['modifiers'], $parts, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
         $modifiers = [];
 
-        foreach ($parts as $part) {
-            $modifiers[$part[1]] = match ($part[2]) {
-                null, 'true' => true,
-                'false' => false,
-                '' => null,
-                default => $part[2],
-            };
+        if ($match['modifiers'] !== '') {
+            preg_match_all('/\.([\w-]+)(?:\[([^\[\]]*)\])?/', $match['modifiers'], $parts, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+
+            foreach ($parts as $part) {
+                $modifiers[$part[1]] = match ($part[2]) {
+                    null, 'true' => true,
+                    'false' => false,
+                    '' => null,
+                    default => $part[2],
+                };
+            }
         }
 
         return ['target' => $match['target'], 'name' => $match['name'], 'modifiers' => $modifiers];
+    }
+
+    /**
+     * Values belong to the current render. Only the ordered names are cached.
+     *
+     * @internal
+     *
+     * @param  array<array-key, mixed>  $attributes
+     * @return array<array-key, array{target: string, name: string, modifiers: array<string, string|bool|null>}>
+     */
+    public static function index(ComponentAttributeBag $bag, array $attributes): array
+    {
+        if ($attributes === []) {
+            return [];
+        }
+
+        $keys = array_keys($attributes);
+        $cached = self::$indexes[$bag] ?? null;
+
+        if ($cached !== null && $cached[0] === $keys) {
+            return $cached[1];
+        }
+
+        $index = [];
+
+        foreach ($keys as $name) {
+            $parsed = self::parse((string) $name);
+
+            if ($parsed !== null) {
+                $index[$name] = $parsed;
+            }
+        }
+
+        self::$indexes ??= new WeakMap;
+        self::$indexes[$bag] = [$keys, $index];
+
+        return $index;
     }
 
     /**
@@ -81,7 +131,9 @@ final class TargetAttribute
      */
     public static function compile(string $template): string
     {
-        if (! str_contains($template, '[') || ! str_contains($template, ':')) {
+        // Most brackets come from PHP arrays. Scan tags only when an
+        // attribute name could have a modifier with a bracketed argument.
+        if (! str_contains($template, '[') || ! preg_match('/(?<=\s):?[\w-]+:[\w-]+(?:\.[\w-]+)+\[/', $template)) {
             return $template;
         }
 

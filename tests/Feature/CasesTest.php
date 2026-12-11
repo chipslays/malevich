@@ -6,6 +6,11 @@ use Malevich\Element;
 use Malevich\Malevich;
 use Malevich\Recipe;
 
+enum ConditionalCaseSize: string
+{
+    case Compact = 'sm';
+}
+
 it('compiles @cases into a recipe declaration', function () {
     expect(Blade::compileString("@cases('variant', ['a' => ['default' => 'x']])"))
         ->toContain("->cases('variant', ['a' => ['default' => 'x']])");
@@ -154,4 +159,21 @@ it('treats an empty when map as an ordinary additive cases declaration', functio
 
     expect($recipe->optionsFor('default')['size']['sm'])->toBe('h-8 px-2')
         ->and($recipe->compoundsFor('default'))->toBe([]);
+});
+
+it('matches missing, false and enum conditions without casting them to arrays', function () {
+    $recipe = (new Recipe)
+        ->compound(['active' => null], 'missing')
+        ->compound(['active' => false], 'off')
+        ->compound(['size' => [ConditionalCaseSize::Compact, 'lg']], 'available')
+        ->cases('size', ['sm' => 'compact', 'lg' => 'large'], when: ['size' => ConditionalCaseSize::Compact])
+        ->cases('size', ['*' => 'no-size'], when: ['size' => null]);
+    $element = new Element(new ComponentAttributeBag, recipe: $recipe);
+
+    expect($element->toClasses())->toBe('missing no-size')
+        ->and($element->option('active', false)->toClasses())->toBe('off no-size')
+        ->and($element->option('size', 'sm')->toClasses())->toBe('missing available compact')
+        ->and($element->option('size', ConditionalCaseSize::Compact)->toClasses())->toBe('missing available compact')
+        ->and($element->option('size', 'lg')->toClasses())->toBe('missing available')
+        ->and($element->option('size', 'Compact')->toClasses())->toBe('missing');
 });

@@ -31,81 +31,77 @@ final class HtmlTagCompiler
     public static function compile(string $template): string
     {
         $directive = Malevich::directive('attributes');
+        $needle = '@'.$directive;
 
-        if (! str_contains($template, '@'.$directive)) {
+        if (! str_contains($template, $needle)) {
             return $template;
         }
 
-        return TagScanner::replaceTags($template, '(?!x[-:])[a-zA-Z][\w\-:.]*', function (array $tag) use ($directive): string {
-            $attributes = self::rewrite($tag['name'], $tag['attributes'], $directive);
+        return TagScanner::replaceTags($template, '(?!x[-:])[a-zA-Z][\w\-:.]*', function (array $tag) use ($directive, $needle): string {
+            $attributes = $tag['attributes'];
+
+            if (! str_contains($attributes, $needle)) {
+                return $tag[0];
+            }
+
             $found = TagScanner::findDirective($attributes, $directive);
 
             if ($found === null) {
-                return $attributes === $tag['attributes'] ? $tag[0] : TagScanner::rebuild($tag, $attributes);
+                return $tag[0];
             }
 
-            // The whitespace in front goes too: inTag() adds a space only when
-            // there is something to print, so an empty element gives `<svg>`.
-            $start = $found['offset'];
+            // inTag() adds a leading space only when it has output.
+            $edits = [self::edit($attributes, $found, '<?php echo $'.MalevichManager::ATTRIBUTES_VARIABLE.'->inTag(); ?>')];
+            $arguments = $found['arguments'];
+            $classes = TagScanner::findClasses($attributes);
 
-            while ($start > 0 && ctype_space($attributes[$start - 1])) {
-                $start--;
+            if ($classes !== []) {
+                if (count($classes) > 1) {
+                    throw new InvalidArgumentException("Malevich: <{$tag['name']}> has more than one class attribute next to @{$directive}.");
+                }
+
+                [$class] = $classes;
+                $arguments = self::withClass($tag['name'], $arguments, $class['value'], $directive);
+                $edits[] = self::edit($attributes, $class, '');
+                usort($edits, static fn (array $a, array $b) => $b[0] <=> $a[0]);
             }
 
-            $attributes = substr_replace($attributes, '<?php echo $'.MalevichManager::ATTRIBUTES_VARIABLE.'->inTag(); ?>', $start, $found['offset'] + $found['length'] - $start);
+            foreach ($edits as [$offset, $length, $replacement]) {
+                $attributes = substr_replace($attributes, $replacement, $offset, $length);
+            }
 
-            return TagScanner::resolveBefore($found['arguments']).TagScanner::rebuild($tag, $attributes);
+            return TagScanner::resolveBefore($arguments).TagScanner::rebuild($tag, $attributes);
         });
     }
 
-    private static function rewrite(string $tag, string $attributes, string $directive): string
+    /**
+     * @param  array{offset: int, length: int, ...}  $match
+     * @return array{int, int, string}
+     */
+    private static function edit(string $attributes, array $match, string $replacement): array
     {
-        $classes = TagScanner::findClasses($attributes);
+        $start = $match['offset'];
 
-        if ($classes === []) {
-            return $attributes;
+        while ($start > 0 && ctype_space($attributes[$start - 1])) {
+            $start--;
         }
 
-        $found = TagScanner::findDirective($attributes, $directive);
+        return [$start, $match['offset'] + $match['length'] - $start, $replacement];
+    }
 
-        if ($found === null) {
-            return $attributes;
-        }
+    private static function withClass(string $tag, string $arguments, string $class, string $directive): string
+    {
+        $arguments = ConstantExpression::split($arguments);
 
-        if (count($classes) > 1) {
-            throw new InvalidArgumentException("Malevich: <{$tag}> has more than one class attribute next to @{$directive}.");
-        }
-
-        [$class] = $classes;
-        $arguments = ConstantExpression::split($found['arguments']);
         foreach ($arguments as $argument) {
             if (preg_match('/^class\s*:/', $argument)) {
                 throw new InvalidArgumentException("Malevich: <{$tag}> has both class=\"...\" and @{$directive}(class: ...). Keep one of them.");
             }
         }
 
-        $arguments[] = 'class: '.self::expression($tag, $class['value'], $directive);
-        $replacement = "@{$directive}(".implode(', ', $arguments).')';
+        $arguments[] = 'class: '.self::expression($tag, $class, $directive);
 
-        // The class attribute goes together with the whitespace in front of it.
-        $start = $class['offset'];
-
-        while ($start > 0 && ctype_space($attributes[$start - 1])) {
-            $start--;
-        }
-
-        // The later offset goes first, so the earlier one stays valid.
-        $edits = [
-            [$start, $class['offset'] + $class['length'] - $start, ''],
-            [$found['offset'], $found['length'], $replacement],
-        ];
-        usort($edits, fn (array $a, array $b) => $b[0] <=> $a[0]);
-
-        foreach ($edits as [$offset, $length, $text]) {
-            $attributes = substr_replace($attributes, $text, $offset, $length);
-        }
-
-        return $attributes;
+        return implode(', ', $arguments);
     }
 
     /**

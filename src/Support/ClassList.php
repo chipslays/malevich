@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Malevich\Support;
 
+use Closure;
 use Illuminate\Support\Arr;
 use Stringable;
 
@@ -13,10 +14,7 @@ use Stringable;
  * Arr::toCssClasses() - and compiles them into a single, de-duplicated
  * class string.
  *
- * Instances are immutable: add() returns a new instance rather than
- * mutating the current one, which lets an Element resolve several
- * options against the same starting builder without them interfering
- * with one another.
+ * Instances are immutable, so callers can reuse the same starting list.
  */
 final class ClassList implements Stringable
 {
@@ -53,10 +51,31 @@ final class ClassList implements Stringable
      */
     public function __toString(): string
     {
+        return self::join($this->compiled);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  iterable<array-key, mixed>  $fragments
+     * @param  (Closure(array-key, string): void)|null  $describe
+     */
+    public static function join(iterable $fragments, ?Closure $describe = null): string
+    {
         $classes = [];
 
-        foreach ($this->compiled as $fragment) {
-            foreach (preg_split('/\s+/', $fragment, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $class) {
+        foreach ($fragments as $label => $fragment) {
+            $compiled = is_string($fragment) || $fragment === null ? (string) $fragment : Arr::toCssClasses($fragment);
+
+            if ($describe !== null) {
+                $describe($label, $compiled);
+            }
+
+            if ($compiled === '') {
+                continue;
+            }
+
+            foreach (preg_split('/\s+/', $compiled, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $class) {
                 $classes[$class] = true;
             }
         }

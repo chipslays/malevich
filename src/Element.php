@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Malevich;
 
 use BackedEnum;
+use Generator;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\ComponentSlot;
@@ -75,6 +75,9 @@ final class Element implements Htmlable, Stringable
     private array $resolvedChoices = [];
 
     private ?string $resolvedClasses = null;
+
+    /** @var array{string, list<string>}|null */
+    private ?array $classTrace = null;
 
     private ?ComponentAttributeBag $resolvedBag = null;
 
@@ -263,13 +266,15 @@ final class Element implements Htmlable, Stringable
 
     private function resolveClasses(): string
     {
-        $classes = new ClassList;
-
-        foreach ($this->fragments() as [, $fragment]) {
-            $classes = $classes->add($fragment);
+        if (! $this->malevich->isDebugging()) {
+            return $this->malevich->mergeClasses(ClassList::join($this->fragments()));
         }
 
-        return $this->malevich->mergeClasses((string) $classes);
+        $trace = $this->traceClasses();
+        $classes = $this->malevich->mergeClasses($trace[0]);
+        $this->classTrace = $trace;
+
+        return $classes;
     }
 
     /**
@@ -277,23 +282,23 @@ final class Element implements Htmlable, Stringable
      * `@base`, the element's own `class=""`, each option's map, the matching `@compound`s, `merge:` and
      * the `class` of the tag or slot.
      *
-     * @return list<array{0: string, 1: mixed}> [label, classes]
+     * @return Generator<string, mixed> [label => classes]
      */
-    private function fragments(): array
+    private function fragments(bool $describe = false): Generator
     {
-        $fragments = [];
+        $recipe = $this->recipe();
 
-        foreach ($this->recipe()->baseFor($this->target) as $base) {
-            $fragments[] = ['@'.$this->malevich->directive('base'), $base];
+        foreach ($recipe->baseFor($this->target) as $base) {
+            yield ($describe ? '@'.$this->malevich->directive('base') : '') => $base;
         }
 
         if ($this->ownClasses !== '') {
-            $fragments[] = ['class=""', $this->ownClasses];
+            yield 'class=""' => $this->ownClasses;
         }
 
-        foreach ($this->recipe()->optionsFor($this->target) as $option => $map) {
+        foreach ($recipe->optionsFor($this->target) as $option => $map) {
             if (isset($map['*'])) {
-                $fragments[] = ["{$option} = *", $map['*']];
+                yield ($describe ? "{$option} = *" : '') => $map['*'];
             }
 
             $choice = $this->choice($option);
@@ -303,20 +308,21 @@ final class Element implements Htmlable, Stringable
                     $this->ensureKnown($option, $choice, $map);
                 }
 
-                $fragments[] = ["{$option} = {$choice}", $map[$choice] ?? null];
+                yield ($describe ? "{$option} = {$choice}" : '') => $map[$choice] ?? null;
             }
         }
 
-        foreach ($this->recipe()->compoundsFor($this->target) as [$conditions, $compoundClasses]) {
+        foreach ($recipe->compoundsFor($this->target) as [$conditions, $compoundClasses]) {
             if ($this->matches($conditions)) {
-                $fragments[] = ['@'.$this->malevich->directive('compound').'('.self::describeConditions($conditions).')', $compoundClasses];
+                yield ($describe ? '@'.$this->malevich->directive('compound').'('.$this->describeConditions($conditions).')' : '') => $compoundClasses;
             }
         }
 
-        $fragments[] = ['merge:', self::escapeAttributeValue($this->extra['class'] ?? null)];
-        $fragments[] = ['class from the tag', $this->ownAttributes()?->get('class')];
+        if (isset($this->extra['class'])) {
+            yield 'merge:' => self::escapeAttributeValue($this->extra['class']);
+        }
 
-        return $fragments;
+        yield 'class from the tag' => $this->ownClass();
     }
 
     /**
@@ -346,7 +352,9 @@ final class Element implements Htmlable, Stringable
 
         $props = '';
 
-        foreach (array_unique([...$this->recipe()->optionNames(), ...$this->debugOptionNames()]) as $option) {
+        $options = $this->debugOptionNames();
+
+        foreach (array_unique([...$this->recipe()->optionNames(), ...$options]) as $option) {
             $props .= match ($choice = $this->choice($option)) {
                 null, 'false' => '',
                 'true' => " {$option}",
@@ -356,7 +364,7 @@ final class Element implements Htmlable, Stringable
 
         $lines = ["┌─ ⬛ <x-{$component}{$props}>{$element}", '│'];
 
-        foreach ($this->debugOptionNames() as $option) {
+        foreach ($options as $option) {
             $choice = $this->choice($option);
             $lines[] = $choice === null
                 ? "├─ 🔹 {$option}: not set"
@@ -367,18 +375,9 @@ final class Element implements Htmlable, Stringable
             $lines[] = '│';
         }
 
-        foreach ($this->fragments() as [$label, $fragment]) {
-            $classes = Arr::toCssClasses($fragment);
-
-            if ($classes !== '') {
-                $lines[] = "├─ 🔸 {$label} → {$classes}";
-            } elseif (str_contains($label, '=') && ! str_ends_with($label, '= *')) {
-                $lines[] = "├─ ⚠️ {$label} → no classes for this value";
-            }
-        }
-
-        $before = (string) array_reduce($this->fragments(), fn (ClassList $list, array $fragment) => $list->add($fragment[1]), new ClassList);
         $result = $this->toClasses();
+        [$before, $fragments] = $this->classTrace ??= $this->traceClasses();
+        $lines = [...$lines, ...$fragments];
         $removed = array_diff(explode(' ', $before), explode(' ', $result));
 
         if ($removed !== []) {
@@ -392,9 +391,24 @@ final class Element implements Htmlable, Stringable
         $lines[] = '└─ ✅ '.($result === '' ? 'no classes' : $result);
 
         // A comment can't contain "--"; tag values are already escaped.
-        $body = str_replace('--', '- -', implode("\n     ", $lines));
+        $body = preg_replace('/-(?=-)/', '- ', implode("\n     ", $lines));
 
         return "<!--\n     {$body}\n-->\n";
+    }
+
+    /** @return array{string, list<string>} */
+    private function traceClasses(): array
+    {
+        $lines = [];
+        $classes = ClassList::join($this->fragments(describe: true), static function (int|string $label, string $fragment) use (&$lines): void {
+            if ($fragment !== '') {
+                $lines[] = "├─ 🔸 {$label} → {$fragment}";
+            } elseif (str_contains((string) $label, '=') && ! str_ends_with((string) $label, '= *')) {
+                $lines[] = "├─ ⚠️ {$label} → no classes for this value";
+            }
+        });
+
+        return [$classes, $lines];
     }
 
     /**
@@ -418,13 +432,13 @@ final class Element implements Htmlable, Stringable
     {
         return match (true) {
             $this->normalize($this->choices[$option] ?? null) !== null => '->'.$option.'()',
-            $this->slotChoice($option) !== null => 'from slot',
-            $this->normalize($this->targetAttributes()[$option]['value'] ?? null) !== null => 'from '.$this->target.':'.$option,
+            $this->bagChoice($this->slotAttributes, $option) !== null => 'from slot',
+            $this->targetChoice($option) !== null => 'from '.$this->target.':'.$option,
             // The data Blade passed to the template: what the tag set, before @props defaults.
             $this->normalize($this->scope[$option] ?? null) !== null => is_array($this->scope['__data'] ?? null) && array_key_exists($option, $this->scope['__data'])
                 ? 'from tag'
                 : 'from props',
-            $this->normalize($this->attributes->get($option)) !== null => 'from tag',
+            $this->bagChoice($this->attributes, $option) !== null => 'from tag',
             default => 'not set',
         };
     }
@@ -432,12 +446,12 @@ final class Element implements Htmlable, Stringable
     /**
      * @param  array<array-key, mixed>  $conditions
      */
-    private static function describeConditions(array $conditions): string
+    private function describeConditions(array $conditions): string
     {
         return implode(', ', array_map(
             fn (mixed $expected, int|string $option) => $option.'='.implode('|', array_map(
-                fn (mixed $value) => is_bool($value) ? ($value ? 'true' : 'false') : (is_scalar($value) ? (string) $value : '?'),
-                (array) $expected,
+                fn (mixed $value) => $value === null ? 'null' : ($this->normalize($value) ?? '?'),
+                is_array($expected) ? $expected : [$expected],
             )),
             $conditions,
             array_keys($conditions),
@@ -451,19 +465,31 @@ final class Element implements Htmlable, Stringable
 
     private function resolveAttributeBag(): ComponentAttributeBag
     {
-        $own = $this->ownAttributes()?->getAttributes() ?? [];
+        $ownBag = $this->ownAttributeBag();
+        $own = $ownBag?->getAttributes() ?? [];
+        $targeted = $this->targetAttributes();
         $options = $this->recipe()->optionNames();
         $consumed = [...$options, ...array_map(Str::kebab(...), $options), 'class'];
 
         // Only targets declared by this component own a namespace.
         // Every other namespaced attribute stays on the root unchanged.
-        $targets = $this->recipe()->targets();
+        if ($ownBag !== null && $own !== []) {
+            $index = TargetAttribute::index($ownBag, $ownBag === $this->attributes ? $this->scopedAttributes() : $own);
 
-        foreach (array_keys($own) as $name) {
-            $parsed = TargetAttribute::parse((string) $name);
+            if ($index !== []) {
+                $targets = $this->recipe()->targets();
 
-            if ($parsed !== null && in_array($parsed['target'], $targets, true)) {
-                unset($own[$name]);
+                foreach ($index as $name => $parsed) {
+                    if (in_array($parsed['target'], $targets, true)) {
+                        unset($own[$name]);
+                    }
+                }
+            }
+        }
+
+        foreach ($targeted as $name => $attribute) {
+            if (! array_key_exists($name, $own)) {
+                $own[$name] = $attribute['value'];
             }
         }
 
@@ -583,16 +609,24 @@ final class Element implements Htmlable, Stringable
     private function resolveChoice(string $option): ?string
     {
         return $this->normalize($this->choices[$option] ?? null)
-            ?? $this->slotChoice($option)
-            ?? $this->normalize($this->targetAttributes()[$option]['value'] ?? null)
+            ?? $this->bagChoice($this->slotAttributes, $option)
+            ?? $this->targetChoice($option)
             ?? $this->normalize($this->scope[$option] ?? null)
-            ?? $this->normalize($this->attributes->get($option));
+            ?? $this->bagChoice($this->attributes, $option);
     }
 
-    private function slotChoice(string $option): ?string
+    private function bagChoice(?ComponentAttributeBag $bag, string $option): ?string
     {
-        return $this->normalize($this->slotAttributes?->get($option))
-            ?? $this->normalize($this->slotAttributes?->get(Str::kebab($option)));
+        return $bag === null ? null : $this->normalize($bag->get($option))
+            ?? $this->normalize($bag->get(Str::kebab($option)));
+    }
+
+    private function targetChoice(string $option): ?string
+    {
+        $attributes = $this->targetAttributes();
+
+        return $attributes === [] ? null : $this->normalize($attributes[$option]['value'] ?? null)
+            ?? $this->normalize($attributes[Str::kebab($option)]['value'] ?? null);
     }
 
     /**
@@ -628,11 +662,15 @@ final class Element implements Htmlable, Stringable
     private function matches(array $conditions): bool
     {
         foreach ($conditions as $option => $expected) {
-            $expected = array_map($this->normalize(...), (array) $expected);
+            $choice = $this->choice($option);
 
-            if (! in_array($this->choice($option), $expected, true)) {
-                return false;
+            foreach (is_array($expected) ? $expected : [$expected] as $value) {
+                if ($choice === $this->normalize($value)) {
+                    continue 2;
+                }
             }
+
+            return false;
         }
 
         return true;
@@ -663,12 +701,28 @@ final class Element implements Htmlable, Stringable
      * if one was given, otherwise the component's own - but only on the
      * root target, so `class="..."` on `<x-button>` never leaks into its icon.
      */
-    private function ownAttributes(): ?ComponentAttributeBag
+    private function ownAttributeBag(): ?ComponentAttributeBag
     {
-        $own = $this->slotAttributes ?? ($this->target === $this->malevich->defaultTarget() ? $this->attributes : null);
-        $targeted = array_map(fn (array $attribute) => $attribute['value'], $this->targetAttributes());
+        return $this->slotAttributes ?? ($this->target === $this->malevich->defaultTarget() ? $this->attributes : null);
+    }
 
-        return $targeted === [] ? $own : new ComponentAttributeBag(($own?->getAttributes() ?? []) + $targeted);
+    private function ownClass(): mixed
+    {
+        $bag = $this->ownAttributeBag();
+        $targeted = $this->targetAttributes()['class'] ?? null;
+
+        return $targeted === null || ($bag !== null && array_key_exists('class', $bag->getAttributes()))
+            ? $bag?->get('class')
+            : $targeted['value'];
+    }
+
+    /** @return array<array-key, mixed> */
+    private function scopedAttributes(): array
+    {
+        $scoped = $this->scope[ScopedProps::SCOPE_VARIABLE] ?? ScopedProps::attributes($this->attributes);
+        $attributes = $this->attributes->getAttributes();
+
+        return $scoped === [] ? $attributes : array_replace($scoped, $attributes);
     }
 
     /**
@@ -682,13 +736,11 @@ final class Element implements Htmlable, Stringable
 
         $attributes = [];
 
-        $scoped = $this->scope[ScopedProps::SCOPE_VARIABLE] ?? ScopedProps::attributes($this->attributes);
+        $source = $this->scopedAttributes();
 
-        foreach (array_replace($scoped, $this->attributes->getAttributes()) as $name => $value) {
-            $parsed = TargetAttribute::parse((string) $name);
-
-            if ($parsed !== null && $parsed['target'] === $this->target) {
-                $attributes[$parsed['name']] = ['value' => $value, 'modifiers' => $parsed['modifiers']];
+        foreach (TargetAttribute::index($this->attributes, $source) as $name => $parsed) {
+            if ($parsed['target'] === $this->target) {
+                $attributes[$parsed['name']] = ['value' => $source[$name], 'modifiers' => $parsed['modifiers']];
             }
         }
 
@@ -713,6 +765,7 @@ final class Element implements Htmlable, Stringable
         $clone = clone $this;
         $clone->resolvedChoices = [];
         $clone->resolvedClasses = null;
+        $clone->classTrace = null;
         $clone->resolvedBag = null;
         $clone->resolvedTargetAttributes = null;
         $mutate($clone);

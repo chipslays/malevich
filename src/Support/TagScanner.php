@@ -29,7 +29,9 @@ final class TagScanner
 
     private const TAG_NAME = '[a-zA-Z][\w\-:.]*';
 
-    private const RAW_TAG = '(?i:<(?<raw>script|style|textarea|title)(?=[\s>])(?:"[^"]*"|\'[^\']*\'|[^\'">])*+>.*?<\/\k<raw>\s*>)';
+    private const RAW_TAG = '(?i:(?<rawOpening><(?<raw>script|style|textarea|title)(?=[\s>]|<\?(?:php\b|=))'
+        .'(?:<\?(?:php\b|=).*?\?>|@\w+\s*(?&parens)|"[^"]*"|\'[^\']*\'|[^\'">])*+>)'
+        .'(?<rawBody>.*?)<\/\k<raw>\s*>)';
 
     private const LITERAL_BLOCKS = '@verbatim\b.*?@endverbatim\b'
         .'|\{\{--.*?--\}\}|<!--.*?-->'
@@ -47,7 +49,13 @@ final class TagScanner
      */
     public static function replaceTags(string $template, string $name, Closure $callback): string
     {
-        return preg_replace_callback(self::tagPattern(), function (array $match) use ($name, $callback): string {
+        return preg_replace_callback(self::tagPattern(includeRaw: true), function (array $match) use ($name, $callback): string {
+            if (($match['raw'] ?? '') !== '') {
+                return preg_match('/\A(?:'.$name.')\z/', $match['raw'])
+                    ? self::replaceRawOpening($match, $callback)
+                    : $match[0];
+            }
+
             return preg_match('/\A(?:'.$name.')\z/', $match['name']) ? $callback($match) : $match[0];
         }, $template) ?? $template;
     }
@@ -96,10 +104,11 @@ final class TagScanner
         return $static;
     }
 
-    private static function tagPattern(): string
+    private static function tagPattern(bool $includeRaw = false): string
     {
         return '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks()
-            .'|(?:'.self::RAW_TAG.'|(?<!@)@@?\w+\s*(?&parens))(*SKIP)(*FAIL)|'.self::openingTag().'/xs';
+            .'|'.self::RAW_TAG.($includeRaw ? '' : '(*SKIP)(*FAIL)')
+            .'|(?<!@)@@?\w+\s*(?&parens)(*SKIP)(*FAIL)|'.self::openingTag().'/xs';
     }
 
     private static function literalBlocks(bool $skipEchoes = true): string
@@ -138,10 +147,14 @@ final class TagScanner
     public static function replaceDirectives(string $template, Closure $directive, ?Closure $tag = null): string
     {
         $pattern = '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks()
-            .'|'.self::RAW_TAG.'(*SKIP)(*FAIL)|'.self::openingTag()
+            .'|'.self::RAW_TAG.'|'.self::openingTag()
             .'|(?<![@\w])(?:@@\w+(?:\s*(?&parens))?|@(?<directive>\w+)(?<expression>\s*(?&parens))?)/xs';
 
         return preg_replace_callback($pattern, function (array $match) use ($directive, $tag): string {
+            if (($match['raw'] ?? '') !== '') {
+                return $tag === null ? $match[0] : self::replaceRawOpening($match, $tag);
+            }
+
             if (($match['name'] ?? '') !== '') {
                 return $tag === null ? $match[0] : $tag($match);
             }
@@ -165,28 +178,71 @@ final class TagScanner
             return $template;
         }
 
-        $escape = fn (string $text): string => preg_replace(
-            '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks(skipEchoes: false).'|'.$directive.'/s',
-            '@@',
-            $text,
-        ) ?? $text;
+        $literal = '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks(skipEchoes: false).'|'.$directive.'/s';
+        $escape = static fn (string $text): string => str_contains($text, '@')
+            ? (preg_replace($literal, '@@', $text) ?? $text)
+            : $text;
+
+        $escapeTag = static function (array $tag) use ($escape): string {
+            $attributes = $tag['attributes'];
+
+            if (! str_contains($attributes, '@')) {
+                return $tag[0];
+            }
+
+            $escaped = preg_replace_callback('/(?(DEFINE)'.self::PARENS.')'
+                .'(?:<\?(?:php\b|=).*?\?>|@\w+\s*(?&parens))(*SKIP)(*FAIL)'
+                .'|'.self::ECHO.'|=\s*(?:"[^"]*"|\'[^\']*\'|[^\'"=<>\s]+)/s',
+                static fn (array $value): string => $escape($value[0]),
+                $attributes,
+            );
+
+            return $escaped === null || $escaped === $attributes ? $tag[0] : self::rebuild($tag, $escaped);
+        };
+
         $pattern = '/(?(DEFINE)'.self::PARENS.')'.self::literalBlocks(skipEchoes: false)
             .'|'.self::RAW_TAG.'|(?<echo>'.self::ECHO.')|(?<!@)@@?\w+\s*(?&parens)(*SKIP)(*FAIL)|'.self::openingTag().'/xs';
 
-        return preg_replace_callback($pattern, function (array $match) use ($escape): string {
-            if (($match['raw'] ?? '') !== '' || ($match['echo'] ?? '') !== '') {
+        return preg_replace_callback($pattern, function (array $match) use ($escape, $escapeTag): string {
+            if (($match['raw'] ?? '') !== '') {
+                $opening = self::rawOpening($match);
+
+                return $opening === null ? $escape($match[0]) : $escapeTag($opening)
+                    .$escape($match['rawBody'])
+                    .substr($match[0], strlen($match['rawOpening']) + strlen($match['rawBody']));
+            }
+
+            if (($match['echo'] ?? '') !== '') {
                 return $escape($match[0]);
             }
 
-            $attributes = preg_replace_callback('/(?(DEFINE)'.self::PARENS.')'
-                .'(?:<\?(?:php\b|=).*?\?>|@\w+\s*(?&parens))(*SKIP)(*FAIL)'
-                .'|'.self::ECHO.'|=\s*(?:"[^"]*"|\'[^\']*\'|[^\'"=<>\s]+)/s',
-                fn (array $value): string => $escape($value[0]),
-                $match['attributes'],
-            ) ?? $match['attributes'];
-
-            return self::rebuild($match, $attributes);
+            return $escapeTag($match);
         }, $template) ?? $template;
+    }
+
+    /**
+     * The raw span protects its body even when the opening tag uses syntax
+     * the attribute scanner does not understand.
+     *
+     * @param  array<int|string, string>  $match
+     * @return array<int|string, string>|null
+     */
+    private static function rawOpening(array $match): ?array
+    {
+        $pattern = '/\A(?(DEFINE)'.self::PARENS.')'.self::openingTag().'\z/xs';
+
+        return preg_match($pattern, $match['rawOpening'], $opening) ? $opening : null;
+    }
+
+    /**
+     * @param  array<int|string, string>  $match
+     * @param  Closure(array<int|string, string>): string  $callback
+     */
+    private static function replaceRawOpening(array $match, Closure $callback): string
+    {
+        $opening = self::rawOpening($match);
+
+        return $opening === null ? $match[0] : $callback($opening).substr($match[0], strlen($match['rawOpening']));
     }
 
     /**
