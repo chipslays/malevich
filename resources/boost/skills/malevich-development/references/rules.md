@@ -1,42 +1,44 @@
-# Rules (must follow) and anti-patterns
+# Component structure and conversion
 
-## Hard rules
+## Decide what belongs together
 
-1. Declare every directive **before** `@attributes`, right after `@props`.
-2. Always-on classes go in `@base` or in a `class="..."` on the element that has `@attributes` - inside a component both come before the option classes. Never combine `@attributes` with `$attributes->class(...)`, `{{ $attributes }}` or `@class` on the same element.
-3. Write full literal class names in maps. Never build them: `'bg-'.$color.'-500'`, `bg-{{ $color }}-500`. Tailwind cannot see them.
-4. Option defaults go in `@props([...])`, and each must be an existing key of that option's map (case-sensitive).
-6. Inner elements: each `@attributes('x')` needs matching target declarations if it should be styled; a plain tag `class` never reaches it (callers use `x:class="..."` or `<x-slot:x class="...">`).
-9. Match the project's option names, value names, size scale, palette, Blade tag prefix, and Tailwind version.
-10. Optional parts (drawn in some variants only): no `@base` for them, all classes in the variants, rendered in `@styled('target') ... @endstyled`. No `hidden` placeholders.
-11. Keep public prop names and values stable when refactoring; do not change rendered classes unless asked.
+- Follow the application's `path` and `prefix`. With the default path, `php artisan make:malevich forms/input` creates `resources/views/components/forms/input.blade.php`. With prefix `ui` the tag is `<x-ui::forms.input>`. Use the command for a new file when available. Remove unused generated props and empty maps.
+- Keep a switch's control, track and thumb in one template. Add a wrapper only for layout or semantics. A request for several controls does not imply a new palette, component hierarchy or JavaScript API.
+- Extract a child when its markup and behavior are reusable. To add `<x-form.field.label>` beside `<x-form.field>`, move `form/field.blade.php` to `form/field/index.blade.php` and add `form/field/label.blade.php`. Keep a single entry point and use the same prefix in the parent and callers.
+- Keep coordination in the parent. Pass resolved attributes with `<x-form.field.label @attributes('label')>` and render the received bag in the child. Keep page-specific data and validation in the consuming view.
 
-## Anti-patterns
+## Share a design decision
 
-- `@attributes` before the directives it depends on.
-- Hardcoded `class` next to `@attributes` for always-on classes (use `@base`).
-- Repeating the same variant keys in many `@variant('target', ...)` calls when `@cases` reads better.
-- An empty or `hidden` placeholder element for a part that a variant does not have (use `@styled`).
-- Computing classes per variant in a PHP array inside the component instead of `@cases`.
-- Dynamic class-name concatenation.
-- Encoding a combination as a fake value (`'primary-lg'`) instead of `@compound`.
-- `@attributes` in layouts/pages.
-- Using `'*'` keys where `@base` is clearer.
-- Registering a global directive for an option used in one component (use `@option`).
-- Custom directive names that collide with Blade, Malevich or `$attributes` methods.
-- Assuming Tailwind conflicts resolve themselves: without tailwind-merge installed (or with `'merge_classes' => false`), `px-4` + user `px-8` both remain.
-- Forgetting `php artisan view:clear` after changing `config/malevich.php` or upgrading the package.
-- Pasting every directive of the scaffold into a component; keep only real options.
+When several components intentionally share a scale, put its maps in a literal include outside anonymous component directories. Keep defaults in each consumer. Check the target names match the partial. This example uses the implicit target.
 
-## Design principles
+```blade
+{{-- resources/views/partials/form/control-sizes.blade.php --}}
+@size([
+    'sm' => 'h-8 px-2 text-sm',
+    'md' => 'h-10 px-4',
+])
+```
 
-- One option = one concern: `variant` look, `color` hue, `size` dimensions. Cross-effects go to `@compound`.
-- Components that sit side by side (button, input, select) share the same size keys and heights: use a shared partial.
-- Accessibility defaults go to `merge:` so users can override: `role="alert"`, `role="switch"` + `aria-checked`, `type="button"`, `aria-hidden="true"` on decorative icons.
-- Inner parts (icon, spinner, title, thumb) are targets with the same option names so one prop styles all of them.
-- Prefer slots for rich content; same-named slot lets users restyle that part.
-- Add a usage comment at the top of each component: `{{-- <x-name variant="..."> --}}`.
+```blade
+@props(['size' => 'md'])
 
-## Boost project rules
+@base('inline-flex items-center')
+@include('partials.form.control-sizes')
 
-Package-level skills cannot ship project rules; those belong to the application (`.ai/rules`, recorded via Boost's `record-rule` tool). If the user states an app-specific Malevich convention (e.g. "all components live in `ui/` with prefix `ui`", "our sizes are sm/md/lg/xl", "always install tailwind-merge"), suggest recording it as a rule with glob `resources/views/components/**` rather than editing this skill.
+<button @attributes(merge: ['type' => 'button'])>{{ $slot }}</button>
+```
+
+Keep coincidentally similar styles local. For a feature-specific include, follow the feature's view folder convention.
+
+## Convert existing markup
+
+1. Record the current tag, option names and keys, defaults, slots, forwarded bindings and HTML behavior. Render representative calls before editing. Adding a default `type="button"` to a submit button can change form behavior.
+2. Move shared classes into `@base`. Move comparisons on a single option into its map. Group related parts in `@cases` and preserve exceptions with `@compound`. Keep server-derived facts such as `$iconOnly` in one place above the maps.
+3. Replace the old attribute renderer on each affected tag. Preserve caller-overridable defaults with `merge:`. Keep existing public spellings for target overrides.
+4. Compare the same calls after conversion, including a missing slot and an explicit caller class. Check the active classes and native attributes on each affected element.
+
+## Format for review
+
+Use blank lines between layout, appearance and state rules. Keep short class groups in a string. Split longer values into a list by purpose, keeping each interaction next to its base style. Give nested target maps their own block even for a single target. Break long tags into one attribute per line.
+
+For a substantial public API, include a short usage example. Explain decisions such as preserving button width during loading. In long files, short section comments can separate props, state, styles and markup.

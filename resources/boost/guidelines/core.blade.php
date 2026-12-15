@@ -1,34 +1,22 @@
+@verbatim
 ## Malevich
 
-Malevich (`malevich/malevich`) builds variant-driven Blade components: you declare class maps per option, and `@attributes` prints the final `class` and attributes. Use it for every reusable Blade component that has options (variant, color, size, flags) instead of `$attributes->class([... => $variant === 'x'])` ternaries.
+Activate the `malevich-development` skill before creating, refactoring or debugging reusable Blade UI components with options, styled parts or form bindings. Use Malevich class maps for reusable visual choices. The installed cookbook is at `vendor/malevich/malevich/llms.txt`.
 
-- Create templates in the application’s Blade components directory. `php artisan malevich:install` publishes the core config and sets up Tailwind IntelliSense.
-- Test components with `->assertSeeClasses('bg-red-600 text-white')` on `$this->blade(...)` / responses, or Pest's `expect($html)->toHaveClasses(...)`, not with `assertSee('class="..."')`.
-- Declare directives (`@base`, `@variant`, `@color`, `@size`, `@option`, `@cases`, `@compound`) right after `@props` and **before** `@attributes`.
-- Give options their defaults in `@props(['variant' => 'primary'])`. An option without a default doesn't need `@props` at all; `@attributes` reads the tag.
-- Turn on `Malevich::strict(! app()->isProduction())` in `AppServiceProvider::boot()` so a value with no key in its class map throws instead of silently rendering no classes.
-- When one option restyles several inner elements, `@cases('variant', [value => [target => classes]])` groups the maps by value; `@styled('target') ... @endstyled` draws a part only when it has classes.
-- Put always-on classes in `@base('...')`, never in a `class` attribute on the `@attributes` element.
-- Write full literal Tailwind class names in the maps; never build class names from variables.
-- Activate the `malevich-development` skill when creating or editing such components.
+- Read actual component calls and nearby templates first. Check `config/malevich.php` for the component path, prefix and directive names. Preserve existing props, defaults, slots and caller overrides. Start new components in one Blade file.
+- Order the template as `@props`, derived state, style declarations, then markup. Use `@base` for shared classes, an option map for one choice, `@cases` for coordinated parts and `@compound` for intersections or flags. Write complete Tailwind utilities.
+- Render attributes once per tag inside the component. Use `@attributes` for a single target. With several targets, name each by role and attach the caller's bag once, e.g. `@attributes('control', slot: $attributes)` on the input. Keep `wire:model.live` and native attributes on the control.
+- Use native CSS states for live checkbox changes. Verify the default, a variation and a caller override in rendered HTML. Check interactive changes in the browser.
 
-@verbatim
-<code-snippet name="Malevich component" lang="blade">
-@props(['variant' => 'primary', 'size' => 'md'])
+<code-snippet name="Button with an overridable HTML type" lang="blade">
+@props(['variant' => 'primary'])
 
-@base('inline-flex items-center rounded-lg font-medium')
+@base('inline-flex items-center rounded-lg px-4 py-2')
 
 @variant([
     'primary' => 'bg-black text-white',
     'outline' => 'border border-gray-300',
 ])
-
-@size([
-    'sm' => 'h-8 px-3 text-sm',
-    'md' => 'h-10 px-4',
-])
-
-@compound(['variant' => 'primary', 'size' => 'lg'], 'shadow-lg')
 
 <button @attributes(merge: ['type' => 'button'])>{{ $slot }}</button>
 </code-snippet>

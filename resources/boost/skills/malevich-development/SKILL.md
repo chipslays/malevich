@@ -1,103 +1,79 @@
 ---
 name: malevich-development
-description: Build and edit variant-driven Blade components with Malevich (@base, @variant, @color, @size, @option, @cases, @compound, @attributes). Activate when creating or changing Blade components in resources/views/components, building UI kit components (button, badge, alert, card, input, modal), adding variants/sizes/colors to a component, converting $attributes->class([...]) ternaries, or when a Blade file contains @attributes or @variant.
+description: Build, refactor, test and debug reusable Laravel Blade components with Malevich. Use for UI kit buttons, inputs, switches and cards, variant or size maps, conditional classes, slots, scoped attributes, Livewire form bindings and problems with @attributes, @cases or @compound.
 ---
 
-# Malevich Development
+# Malevich development
 
-Malevich (`malevich/malevich`) replaces `$attributes->class([... => $variant === 'x'])` ternaries with flat class maps. You declare which classes belong to which option value; `@attributes` prints the final `class` and attributes on an element. Works with Tailwind or any CSS, no JS, no build step.
+## Start with the calls
 
-Use it for reusable Blade components with options (variant, color, size, flags). `@attributes` works only inside component files, never in pages or layouts.
+1. Read the component's usages, tests and a nearby component. For a new component, sketch the default call, a real variation and the most demanding caller override. Keep the public API those calls need. Preserve existing behavior during conversions.
+2. Check `config/malevich.php` if published, the registered component path and prefix, directive names, CSS conventions and Tailwind version. Use the installed package's `llms.txt` for detailed contracts, normally `vendor/malevich/malevich/llms.txt` in an app.
+3. Identify which element receives ordinary caller attributes, which parts need independent overrides and who owns each state. A Blade prop selects server-rendered classes. CSS follows native states such as `checked`. Use the app's client tools for browser-owned state.
 
-## How it works
+## Write the component
 
-1. Directives (`@base`, `@variant`, `@color`, `@size`, `@option`, `@cases`, `@compound`) only **remember** what you declare.
-2. `@attributes` reads each option's value (from `@props` with its default, or the tag attribute), picks the classes, prints them.
-3. **Directives MUST come before `@attributes`**, right after `@props`.
+Start with one Blade file. Put `@props` first, compute derived state once, then include shared maps and declare styles before `@styled` or `@attributes` reads them. Use four spaces, one entry per line in multi-entry maps, trailing commas and complete utility names. See [component structure and conversion](references/rules.md) for scaffolding, extraction and shared styles.
 
-Class order: `@base` -> the element's own `class=""` -> class maps (file order) -> `@compound` -> `merge: ['class']` -> `class` passed to the component. Duplicates removed.
+| Behavior | Declaration |
+| --- | --- |
+| Always present | `@base` |
+| One choice selects classes | `@variant`, `@size`, `@color` or `@option('scale', ...)` |
+| Both server-side boolean states have styles | `@option('invalid', ['true' => ..., 'false' => ...])` |
+| One choice styles one part | `@size('icon', ...)` |
+| One choice coordinates parts | `@cases('size', ...)` |
+| Several cases share a condition | `@cases('color', ..., when: ['variant' => ['outline', 'ghost']])` |
+| One combination or a flag | `@compound` |
+| Presence depends on resolved classes | `@styled('marker') ... @endstyled` |
+| Presence depends on data or supplied content | Blade `@if` or `@isset` |
 
-## Minimal component
+Give each option one job. Keep size, treatment and palette independent when callers vary them independently. Match defaults to supported keys, using `[]` for an intentionally unstyled value. Blade reserves `@case` for `@switch`. See [options and conditions](references/directives.md) for conditional maps, compounds and strict mode.
+
+## Route attributes to the right element
+
+Use `@attributes` on a single target. For multiple styled parts, name every target by role, including the root. Attach `slot: $attributes` once where ordinary caller attributes belong. On a wrapped input this is the control. Use `merge:` for defaults and `override:` for enforced attributes. Keep one attribute renderer per tag.
+
+This call requests a small panel with a large heading. The caller supplies the heading content and its settings together.
 
 ```blade
-{{-- <x-badge color="green" class="ml-2">Paid</x-badge> --}}
-@props(['color' => 'gray'])
+<x-panel id="billing" size="sm">
+    <x-slot:heading size="lg">Billing</x-slot:heading>
+    Next payment is due Friday.
+</x-panel>
+```
 
-@base('inline-flex rounded-full px-2 py-0.5 text-xs font-medium')
+```blade
+@props(['size' => 'sm'])
 
-@color([
-    'gray' => 'bg-gray-100 text-gray-700',
-    'green' => 'bg-green-100 text-green-700',
+@base('panel', 'rounded-lg border')
+@base('heading', 'font-semibold')
+
+@cases('size', [
+    'sm' => [
+        'panel' => 'p-3',
+        'heading' => 'text-base',
+    ],
+    'lg' => [
+        'panel' => 'p-6',
+        'heading' => 'text-xl',
+    ],
 ])
 
-<span @attributes>{{ $slot }}</span>
-```
+<section @attributes('panel', slot: $attributes)>
+    @isset($heading)
+        <h2 @attributes('heading')>{{ $heading }}</h2>
+    @endisset
 
-Never write `$color` in the markup: `@attributes` reads the option from `@props` (its default) or the tag. Always-on classes go in `@base` or in a `class="..."` on the `@attributes` element: inside a component both mean the same (the option classes go on top). Follow the project's convention.
-
-## Cheat sheet
-
-```blade
-@props(['variant' => 'primary', 'size' => 'md', 'loading' => false])   {{-- defaults --}}
-
-@base('inline-flex items-center')                         {{-- always-on classes --}}
-@variant(['primary' => '...', 'outline' => '...'])        {{-- value -> classes --}}
-@size(['sm' => '...', 'md' => '...'])
-@option('radius', ['md' => 'rounded-md'])              {{-- any option name --}}
-@size('icon', ['sm' => 'size-3', 'md' => 'size-4'])       {{-- inner element "icon" --}}
-@base('title', 'font-semibold')                           {{-- always-on for inner element --}}
-@cases('variant', ['teal' => ['default' => '...', 'title' => '...'], 'dark' => [...]])   {{-- same maps, grouped by value --}}
-@cases('size', ['sm' => ['-mx-2' => ! $iconOnly]], when: ['inset' => true, 'variant' => ['ghost', 'link']])
-@compound(['variant' => 'primary', 'size' => 'lg'], 'shadow-lg')   {{-- ALL conditions; list = any of --}}
-@compound(['loading' => true], 'cursor-wait')             {{-- flag --}}
-@compound(['size' => 'sm'], targets: ['default' => 'px-2', 'icon' => 'size-3'])   {{-- one combination, several elements --}}
-@compound(['loading' => true], targets: ['leading,trailing' => 'hidden'])   {{-- one key, several elements --}}
-{{-- @attributes(override: ['aria-busy' => $loading ? 'true' : null]): the component wins; null keeps the user's value --}}
-
-<button @attributes(merge: ['type' => 'button'])>                 {{-- default attributes, user wins --}}
-    <svg @attributes('icon')></svg>
-    <span @attributes('title')>{{ $title }}</span>                {{-- picks up <x-slot:title class="..."> --}}
-    @styled('badge')<i @attributes('badge')></i>@endstyled       {{-- only when that element has classes --}}
     {{ $slot }}
-</button>
+</section>
 ```
 
-```bash
-php artisan vendor:publish --tag malevich:config
-php artisan view:clear     # after config changes or package upgrade
-```
+Expect `id="billing"` and `p-3` on the section, `text-xl` on the heading and no leaked `size` attribute. For an internal part without caller content, accept scoped input such as `marker:class="opacity-70"`. See [targets and attributes](references/ui-and-targets.md) for precedence, modifiers and the fluent API.
 
-## Choosing the right tool
+## Handle form controls
 
-| Need | Use |
-|---|---|
-| Classes depend on one prop | `@variant` / `@color` / `@size` / `@option('name', ...)` |
-| Classes always present | `@base` |
-| Several elements change together per value of one prop | `@cases('variant', [value => [target => classes]])` |
-| An element exists only in some variants | `@styled('target') ... @endstyled`, all its classes in the variants (no `@base`) |
-| Classes depend on 2+ props or a flag | `@compound` |
-| Default value of an option | its `@props` default |
-| Catch value typos in dev | `MALEVICH_STRICT=true` or `Malevich::strict(! app()->isProduction())` |
-| See why an element has its classes | `MALEVICH_DEBUG=true` or `Malevich::debug()`: an HTML comment in front of every element |
-| Set up a project (config, Tailwind IntelliSense) | `php artisan malevich:install` |
-| Children react to the parent's option | `'data_attributes' => true` + `group-data-[variant=x]:` |
-| Switch an option in the browser (Alpine) | `data-*` variants in the maps + `x-bind:data-x`, or `{{ Js::from($attributes->classesFor('variant')) }}` + `x-bind:class="classes[variant]"` |
-| Test a component's classes | `->assertSeeClasses('a b')` / `expect($html)->toHaveClasses(...)` |
-| Style an inner element | target: `@size('icon', [...])` + `@attributes('icon')` |
-| Let users style an inner element | named slot with the same name as the target |
-| Default attributes / a11y | `@attributes(merge: [...])` |
-| Build on another component | `<x-other @attributes />` |
+Forward the full caller bag to the native control so bindings such as `wire:model.live` survive. A mapped option consumes that attribute on all targets. Use a visual option such as `scale` when native `size` must pass through. For a live switch, place the checkbox before its track and thumb as siblings so both can use `peer-checked:`. See [forms and verification](references/workflow.md) for a working switch, client state and render tests.
 
-## Essential rules
+## Verify the result
 
-- Directives before `@attributes`; always-on classes in `@base` or the element's own `class=""`.
-- Full literal class names only; never `'bg-'.$color.'-500'`.
-- Every `@props` default of an option must exist as a key in its map.
-- Match the project's existing component conventions, prefix and Tailwind version.
-
-## References (read when relevant)
-
-- [references/workflow.md](references/workflow.md): steps before writing, configuration, converting old components, tailwind-merge, verification checklist, troubleshooting.
-- [references/directives.md](references/directives.md): all directives, class map rules (booleans, enums, `null`), `@compound`, where values come from, custom options, shared partials.
-- [references/ui-and-targets.md](references/ui-and-targets.md): all `@attributes` forms, `merge:`, inner elements, named slots, building on other components, `$attributes` API.
-- [references/rules.md](references/rules.md): hard rules, anti-patterns, design principles, project rules advice. Read before finishing any component.
+Render the default, an explicit choice, a combination and an override or omitted part. Use `assertSeeClasses` and `assertDontSeeClasses` for class sets. Inspect the specific element for attribute ownership, duplicate attributes and unaffected siblings. Exercise interactive transitions in the browser.

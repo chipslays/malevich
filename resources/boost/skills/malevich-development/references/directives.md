@@ -1,111 +1,93 @@
-# Directives reference
+# Options and conditions
 
-All directives must be declared **before** `@attributes`.
+## Map one choice
 
-| Directive | Use |
-|---|---|
-| `@base('classes')` | Classes always present on the main element. |
-| `@base('target', 'classes')` | Always-on classes for inner element `@attributes('target')`. Can be repeated, classes add up. |
-| `@variant([...])`, `@color([...])`, `@size([...])` | Class map for `$variant` / `$color` / `$size`. Identical behaviour, only the name differs. |
-| `@option('radius', [...])` | Class map for any option name. |
-| `@option('radius', 'target', [...])` / `@variant('target', [...])` | Same, for an inner element. |
-| `@cases('option', [value => [target => classes]])` | The same class maps as `@variant('target', [...])` per element, grouped by value. |
-| `@compound([conds], 'classes')` | Classes when ALL conditions match. A list value means "any of". Added after all class maps. |
-| `@compound('target', [conds], 'classes')` | Same for an inner element. |
-| `@compound([conds], targets: ['target' => classes])` | One combination, classes for several elements (`default` = main element). |
+Use the application's configured shortcuts. `@size` reads `size`. For a local choice such as `scale` use `@option('scale', ...)` or `@option('scale', 'control', ...)`. A map consumes its option's attribute on every rendered target.
 
-## Class maps
+- Declare a prop for a default, a value used in markup or a compound-only input that Blade should consume. A map can read a raw tag attribute without a prop.
+- Keys are case-sensitive. Backed enums use their values, unit enums use case names, numbers and `Stringable` values use their string representation.
+- Use `'true'` and `'false'` for boolean keys. A bare attribute means true. Bind a boolean with `:invalid="$hasError"`. A boolean prop default also converts the exact strings `"true"` and `"false"` in the template.
+- A value accepts a string, a list or a conditional array such as `['inline-flex', 'animate-pulse' => $busy]`. Use `[]` for a supported choice with no additional classes. A `'*'` entry applies even when the choice is unset.
+- Repeating `@base` adds classes. A later ordinary option map for the same option and target replaces its previous map. Ordinary `@cases` entries add to the map.
 
-Key = option value, item = classes. Classes can be a string, a list, or `@class`-style conditionals:
+For server validation, keep both appearances in one map.
 
 ```blade
-@color([
-    'red' => 'bg-red-100 text-red-700',
-    'green' => ['bg-green-100', 'text-green-700'],
-    'blue' => ['bg-blue-100', 'animate-pulse' => $live],
+@props(['invalid' => false])
+
+@base('rounded border')
+
+@option('invalid', [
+    'true' => 'border-red-500 focus-visible:outline-red-600',
+    'false' => 'border-zinc-300 focus-visible:outline-sky-600',
+])
+
+<input @attributes(merge: ['type' => 'text'])>
+```
+
+## Coordinate several parts
+
+A case can contain a string, a list or a conditional class array for the implicit target. For named parts, nest the classes under each target. Comma-separated keys share classes while preserving separate caller overrides.
+
+The following blocks belong to the same button. Declare `variant` and `busy` as props because conditions alone leave their raw attributes in the bag.
+
+```blade
+@props([
+    'size' => 'md',
+    'variant' => 'outline',
+    'color' => 'info',
+    'busy' => false,
+])
+
+@cases('size', [
+    'sm' => [
+        'button' => 'h-8 gap-1',
+        'leading,trailing' => 'size-3',
+    ],
+    'md' => [
+        'button' => 'h-10 gap-2',
+        'leading,trailing' => 'size-4',
+    ],
 ])
 ```
 
-- Unknown or `null` value: nothing is added, no error. With `Malevich::strict()` an unknown value throws (see below).
-- Keys are case-sensitive.
-- Booleans are looked up as `'true'` / `'false'`: `@option('checked', ['true' => '...', 'false' => '...'])`.
-- Backed enums by value, plain enums by case name, numbers by string form (`:level="2"` -> `'2'`).
-- `'*'` key = always. Works, but prefer `@base`.
-- Order: classes are added in the order directives appear in the file. Duplicates removed.
-
-## `@cases`
-
-Use it when one prop changes the classes of several elements and you want to read "what does `teal` look like" in one place:
+Use `when:` when multiple cases share a condition. This palette applies to two treatments of the button.
 
 ```blade
-@cases('variant', [
-    'teal' => ['default' => 'bg-teal-600', 'title' => 'text-teal-100', 'glow' => 'absolute blur-3xl'],
-    'dark' => ['default' => 'bg-gray-900', 'title' => 'text-white'],
+@cases('color', [
+    'info' => [
+        'button' => 'text-sky-800 hover:bg-sky-50',
+    ],
+    'danger' => [
+        'button' => 'text-red-800 hover:bg-red-50',
+    ],
+], when: [
+    'variant' => ['outline', 'ghost'],
 ])
 ```
 
-- First argument: the option name (`variant`, `size`, any `@option` name).
-- Inner keys are targets, `default` is the main element. A plain string or list as a value styles the main element.
-- Targets with identical classes share one comma-separated key: `'leading,trailing' => '[&>svg]:size-4'` (also in `@compound(..., targets: [...])`). Each still resolves its own value.
-- It fills the same slots as one `@variant('target', [...])` per element; several `@cases` calls add up. A later `@variant([...])` for the same element and option **replaces** the theme's classes.
-- Conditional class maps (`['a', 'b' => $cond]`) can style the root directly when named class keys have boolean values. For named targets, nest them under the target key.
-- `@cases('size', [...], when: ['inset' => true, 'variant' => ['ghost', 'link']])` adds compound classes only when all shared conditions match. It preserves ordinary option maps and supports independent target choices. An empty `when` behaves like ordinary cases.
-- An optional part: no `@base` for it, all classes in the variants, render it inside `@styled('target') ... @endstyled`.
+Conditional cases add classes alongside compounds. An empty `when: []` behaves like ordinary cases. A condition on the case option itself narrows the allowed keys. A `'*'` case uses the shared conditions alone.
 
-## `@compound`
+## Express an intersection
+
+All conditions must match. A list within one condition accepts any listed value. Each target resolves its own choices, including slot and scoped overrides.
 
 ```blade
-@compound(['variant' => 'soft', 'color' => 'red'], 'bg-red-100')
-@compound(['variant' => ['outline', 'ghost'], 'color' => 'red'], 'hover:bg-red-50')
-@compound(['loading' => true], 'cursor-wait opacity-75')
-@compound('icon', ['size' => 'sm'], 'mr-1')
+@compound('button', [
+    'variant' => 'outline',
+    'size' => 'sm',
+], 'ring-1')
+
+@compound(['busy' => true], targets: [
+    'button' => 'cursor-wait',
+    'leading,trailing' => 'opacity-50',
+])
 ```
 
-- Use when a class depends on 2+ options, or on a flag with no class map of its own (`loading`, `active`, `invalid`).
-- Works with props that have no class map.
-- If the class depends on one option only, use that option's map instead.
+A flag such as `busy` can be a plain prop. If a condition lists every supported size, drop that condition. When both flag states have distinct styles, use a boolean map.
 
-## Where values come from (first non-null wins)
+## Diagnose an unknown value
 
-1. Explicit call: `$attributes->size('sm')`.
-2. Template variable with the same name (normally `@props`).
-3. Attribute with the same name on the component tag (if not in `@props`).
+With `MALEVICH_STRICT=true`, an unknown choice for a declared map throws `Malevich\Exceptions\UnknownValueException`. Check the target, exact spelling and effective default. Values known on another target or in compound conditions count as known. Unset values, catch-all-only maps and one-sided boolean maps are supported.
 
-The default of an option is its `@props` default.
-
-Per-target values: pass an array keyed by target, main element is `default`:
-`<x-button :size="['default' => 'lg', 'spinner' => 'sm']" />`.
-
-## Directive names and collisions
-
-- Every directive name is configurable in `config/malevich.php` under `directives` (`attributes`, `base`, `option`, `compound`, `cases`, `styled`). In a project that renamed them, use the project's names.
-- Boot throws if a configured name is a Blade built-in, is already registered by the app or another package, is a Malevich name, is a method of `$attributes`, or is invalid.
-- A directive written without parentheses is left as text, so Tailwind's `@variant dark` inside a template stay intact.
-
-## Strict mode
-
-`Malevich::strict(! app()->isProduction());` in `AppServiceProvider::boot()` (like `Model::shouldBeStrict()`). An option value that is not a key of its class map then throws `Malevich\Exceptions\UnknownValueException`: `Malevich: size [xl] is not defined; expected one of: sm, md, lg.` Checked whatever the source (tag or `@props` default). Not an error: `null`, `'*'`, an element without a map for that option (or only a `'*'` key), a value that is a key on another element's map or tested by a `@compound`, and `false` on a `['true' => ...]` map. Reset by `Malevich::flush()`.
-
-## Custom option directives
-
-```php
-// config/malevich.php
-'options' => ['variant', 'size', 'color', 'radius'],
-```
-
-Gives `@radius([...])` and `$attributes->radius()`. Run `php artisan view:clear` afterwards. Boot throws if the name is a built-in Blade directive (`if`, `class`, `props`, ...), a Malevich directive (`base`, `compound`, `option`, the render directive), a method of `$attributes` (`merge`, `get`, `only`, ...), or contains anything but letters, digits, `_`. For one or two components use `@option('name', [...])` instead of registering.
-
-## Sharing class maps
-
-Move maps into a partial and include after `@props`:
-
-```blade
-{{-- components/ui/partials/sizes.blade.php --}}
-@size(['sm' => 'h-8 px-3 text-sm', 'md' => 'h-10 px-4', 'lg' => 'h-12 px-6 text-lg'])
-```
-
-```blade
-@props(['size' => 'md'])
-@include('components.ui.partials.sizes')
-<button @attributes>{{ $slot }}</button>
-```
+Conditional cases declare their case option. Compound-only inputs have no map to validate. Validate public input separately when its domain matters beyond styling.

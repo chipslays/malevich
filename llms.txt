@@ -260,9 +260,12 @@ composer require 'malevich/malevich:3.*'
 
 - Composer auto-discovers the service provider. Installation works with defaults. `malevich:install` optionally publishes config, merges Tailwind IntelliSense settings into `.vscode/settings.json`, and reports class merging. Use `--no-vscode` to skip editor settings. `--force` replaces an existing config.
 - `vendor:publish --tag=malevich:config` publishes `config/malevich.php`.
+- `php artisan make:malevich forms/input` scaffolds a Blade component using the configured path, options and directives. Keep only the props and maps the component needs.
 
 | Config key | Default and behavior |
 | --- | --- |
+| `path` | `resource_path('views/components')`. Directory for anonymous components and generated files. |
+| `prefix` | `null`. Set `ui` to use tags such as `<x-ui::forms.input>` for that directory. |
 | `options` | `['variant', 'size', 'color']`. Add `radius` to register `@radius([...])` and, with macros enabled, `$attributes->radius(...)`. To drop the `size` shortcut while keeping the prop, remove `size` from this list and use `@option('size', [...])` and `$attributes->option('size', 'lg')`. |
 | `directives` | Role-to-name mapping for core Blade directives. E.g. `'option' => 'malevichOption'` renames `@option` and leaves `$attributes->option(...)` available with macros enabled. |
 | `attribute_bag_macros` | `true`. Set to `false` to skip all Malevich macro registrations on `ComponentAttributeBag`, e.g. if `for()` is already taken. Use directives or `(new \Malevich\Element($attributes))->for('icon')->option('size', 'lg')`. |
@@ -287,7 +290,7 @@ Facade settings take precedence over config. `mergeClassesUsing(null)` restores 
 
 ## Verify the component
 
-- Lint checks statically readable values on component usages in Blade files, including scoped choices for known targets. By default it scans configured view paths. Pass files or directories for focused checks. Exit code `1` means issues were found. `--format=github` produces CI annotations. Keep literal map keys and literal style includes. Bound and echoed values, computed maps and conditional includes can escape static checking. Use render tests for dynamic values.
+- Render calls with literal and bound values, including scoped choices on named targets. Check the resulting HTML for leaked option names and duplicate attributes.
 - Enable `MALEVICH_STRICT=true` in local/test config or use the facade. `Malevich\Exceptions\UnknownValueException` identifies the option, value, valid choices and applicable target. Choices declared on other targets or in compound conditions count as known. Unset values and catch-all-only maps pass. A boolean map may declare only one side. Runtime validation checks a target's declared option maps. A prop used only as a compound condition has no map to validate. Conditional-only `@cases` still declares a map for its case option. Validate public input separately when its domain matters beyond styling.
 - Enable `MALEVICH_DEBUG=true` locally to inspect comments before rendered HTML elements. They show value sources, fragments and the final class list, including classes removed by merging. Gate debug output with `Malevich::debug(app()->isLocal())` when setting it in a provider. For missing classes, check declaration order, exact keys, defaults, target ownership, the slot and compiled view cache.
 

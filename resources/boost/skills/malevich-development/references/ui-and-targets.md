@@ -1,94 +1,59 @@
-# `@attributes`, targets and slots
+# Targets, slots and attributes
 
-## Forms
+## Choose the owner
 
-| Form | Effect |
-|---|---|
-| `@attributes` | Main element: classes + all attributes from the component tag. |
-| `@attributes('icon')` | Inner element: only its own classes. Tag attributes never go to inner elements. |
-| `@attributes(merge: ['type' => 'button'])` | Default attributes; the user's attributes with the same name win. |
-| `@attributes('title')` | Also picks up attributes of a named slot `<x-slot:title class="...">` with the same name. |
-| `@attributes('heading', slot: $title)` | Use a differently named slot. |
-| `@attributes('title', slot: false)` | Ignore the slot's attributes. |
-| `@attributes('title', merge: ['id' => 'x'])` | Inner element + default attributes. |
-| `@attributes(override: ['aria-busy' => $loading ? 'true' : null])` | Attributes that win over the user's; `null` leaves the user's value, `false` removes it. Never `class`. |
+- `@attributes` renders the configured `default_target` with the component's ordinary caller attributes. Repeating it on several elements can duplicate `id` and event handlers.
+- For a named root use `<section @attributes('panel', slot: $attributes)>`. The supplied bag wins on duplicate keys, including `class`. A scoped `panel:id` can fill a missing `id`. Prefer one public spelling for each input.
+- Declare each target with `@base`, an option map, `@cases` or `@compound` so Malevich routes its namespace away from the root. Leave integration namespaces such as `wire:click` and `x-on:click` available.
+- For caller-supplied content, keep settings on its slot. `@attributes('heading')` picks up `<x-slot:heading class="underline">` automatically. Attach a differently named slot with `slot: $title` or ignore slot input with `slot: false`.
+- For internal markup use `marker:size="lg"`, `:marker:size="$size"` or `marker:class="opacity-70"`. A scoped input configures the part. Template logic still determines whether it exists.
 
-Arguments: target (1st, positional), `slot:`, `merge:`, `override:` (named). Use `override:` instead of rebuilding `$attributes` with `->except()->merge()` in `@php`.
+## Resolve conflicting inputs
 
-## `@styled`
+For each option on each target, take the first non-null value. A boolean `false` counts.
 
-`@styled('target') ... @endstyled` renders its body only if the element ends up with classes (same arguments as `@attributes`; `@else` works). Use it for parts that exist in some variants only. A `@base` makes a part non-empty everywhere, so an optional part has no `@base`: all its classes live in the variants.
+1. Explicit fluent choice.
+2. Attached slot or bag option.
+3. Scoped `target:option`.
+4. Same-named template variable, typically from `@props`.
+5. Raw component attribute.
 
-```blade
-@styled('glow')<div @attributes('glow')></div>@endstyled
-```
+For example, `size="sm" heading:size="lg"` changes only the heading to large. A heading slot with `size="sm"` takes precedence there. Target arrays such as `:size="['panel' => 'lg', 'heading' => 'sm']"` use the declared names. Use the configured `default_target` key for the implicit target.
 
-## `class="..."` next to `@attributes`
+Slot attributes also win over scoped attributes with the same key. The winning caller class joins the resolved styles. Both caller class values do not accumulate.
 
-On a plain HTML tag a `class` next to `@attributes` is the element's own classes and works like `@base`: it comes first, the option classes go on top: `<span class="size-4 {{ $extra }}" @attributes('chip')>`. Only static text and `{{ }}` are supported; with `{!! !!}` or a Blade directive inside the class, compilation throws and you pass `@attributes(class: $classes)` yourself.
+## Emit valid markup
 
-## Output rules (main element)
+- `merge: ['type' => 'button']` sets a default that a caller can change. `override: ['aria-busy' => $busy ? 'true' : null]` enforces a value while busy. For overrides, `null` preserves the caller value, `false` removes the attribute and `true` emits a boolean attribute. Use strings for ARIA values. Overriding `class` throws.
+- Class order is base, element-local classes, option maps in declaration order, matching compounds and conditional cases, merged classes, then caller classes. Exact duplicates keep their first position. Empty class attributes disappear.
+- Prefer `@base` for shared styles. A plain HTML tag also supports one local `class="flex {{ $extra }}"` or `@attributes(class: $classes)`. Use the latter for computed strings that need more than escaped echoes. Avoid a second renderer such as `@class`, `{{ $attributes }}` or `$attributes->class(...)`.
+- On a nested component tag use `@base` for local classes. A literal `class` there is input to the child. Prefer single quotes inside `@attributes(...)` and check that the child renders the bag.
+- `@styled('marker')` checks the final class string, including caller and merged classes. Pass the same slot and merge inputs to the check and renderer. Keep classes for a conditional part inside its cases or compounds. Use `@if` for visibility driven by a separate fact.
 
-- `class` order: `@base` -> the element's own `class=""` -> class maps (file order) -> `@compound` -> `class` from `merge:` -> `class` passed to the component. Duplicates removed. No empty `class=""`.
-- All other tag attributes pass through (`id`, `wire:*`, `x-*`, `data-*`, `aria-*`).
-- `merge:` attributes appear unless the tag sets them. `class` in `merge:` is added, not replaced. Values may be dynamic: `merge: ['aria-checked' => $checked ? 'true' : 'false']`.
-- Option names (`variant`, `color`, `size`, custom) are never printed. If `variant="..."` shows up in HTML, the directive is missing or declared after `@attributes`.
-- `@attributes` may be used many times in one component, also for the same target.
-- Only valid inside a component file (needs `$attributes`).
-- On `<x-...>` tags use **single quotes** inside arguments.
-- `@attributes` works on components too: `<x-heroicon-o-check @attributes('icon') />`. The child must print `$attributes`.
-- The name can be changed with config `directives.attributes`.
+## Read scoped values and modifiers
 
-## Targets (inner elements)
-
-Declare per-target maps with a target name as the first argument, render with `@attributes('target')`:
+For `text:value.uppercase.limit[24]="Payment reference"` use a literal prop declaration and read the modifier metadata separately.
 
 ```blade
-@base('spinner', 'animate-spin')
-@size('spinner', ['sm' => 'size-3', 'md' => 'size-4'])
+@props(['textValue' => ''])
 
-<button @attributes>
-    <svg @attributes('spinner')>...</svg>
-</button>
+@php($settings = $attributes->for('text')->modifiers('value'))
 ```
 
-- One `size="sm"` styles main element and spinner, each with its own classes.
-- Any directive accepts a target: `@color('icon', ...)`, `@base('title', ...)`, `@compound('icon', ...)`.
-- Targets get only their own classes. `class` and other tag attributes go to the main element.
-- To let users style an inner element, use a named slot with the same name.
+`text:value` wins over `text-value` and `textValue`. Here `$settings['uppercase']` is true and `$settings['limit']` is the string `'24'`. Empty brackets yield null. Repeated modifiers use the last value. Validate arguments and implement the requested transformation in the component. Bind only the value with `:text:value.limit[24]="$label"`.
 
-## Named slots
+## Resolve attributes from PHP
+
+Use directives in markup for access to shared props and automatic slot resolution. Fluent methods start on the original attribute bag and return immutable builders. Supply template values and slots explicitly when needed.
 
 ```blade
-@props(['title' => null])
-@base('title', 'text-lg font-semibold')
-
-<div @attributes>
-    @if ($title)<h3 @attributes('title')>{{ $title }}</h3>@endif
-    {{ $slot }}
-</div>
+@php
+    $headingAttrs = $attributes->for('heading')
+        ->slot($heading)
+        ->merge(['id' => 'section-heading']);
+@endphp
 ```
 
-```blade
-<x-card><x-slot:title class="text-2xl" id="billing">Billing</x-slot:title></x-card>
-{{-- <h3 class="text-lg font-semibold text-2xl" id="billing"> --}}
-```
-
-- Reacts only to a **named slot**; a string prop (`title="Billing"`) has no attributes, nothing happens.
-- Slot `class` is added after the element's own classes.
-
-## Building on other components
-
-`@attributes` on a component tag hands classes and attributes to it as `$attributes`. This is how components stack. The child must print `$attributes`.
-
-## `$attributes` API (rarely needed)
-
-Same engine as methods. They **cannot see template variables**, pass values yourself:
-
-```blade
-<div {{ $attributes->variant($variant)->size($size) }}>
-<svg {{ $attributes->for('icon')->color('gray')->merge(['aria-hidden' => 'true']) }}>
-<div x-bind:class="'{{ $attributes->for('panel')->toClasses() }}'">
-```
-
-`->variant()/->color()/->size()/custom()`, `->option('name', 'x')`, `->use([...])`, `->use('target', [...])`, `->for('target')`, `->slot($slot)`, `->merge([...])`, `->toClasses()`, plus regular `$attributes` methods. Each call returns a new object. Explicit values win over `@props`. Call option methods **before** `->merge()` (merge returns a bag that doesn't know your class maps).
+- Start with `for`, `use`, `option`, `classesFor` or a configured option shortcut. Call `toClasses()`, `toAttributeBag()` or `toHtml()` for the result. Calling native `only` or `except` on the original bag first loses the link to the declarations. Resolve first, then filter.
+- Explicit `->size($size)` beats slot and scoped choices. To retain template fallback and overrides in PHP, use `\Malevich\Malevich::attributes($attributes, get_defined_vars(), target: 'heading')`.
+- With `attribute_bag_macros` disabled, use directives or `(new \Malevich\Element($attributes))->for('heading')`.
