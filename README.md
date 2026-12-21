@@ -44,11 +44,15 @@ You write **which classes belong to which option**. Malevich picks the right one
 ```
 
 ```blade
-<x-button variant="outline" size="sm" class="mt-4">Cancel</x-button>
+<x-button variant="outline" size="sm" class="mt-4">
+  Cancel
+</x-button>
 ```
 
 ```html
-<button class="inline-flex items-center rounded-lg font-medium border border-gray-300 h-8 px-3 text-sm mt-4">Cancel</button>
+<button class="inline-flex items-center rounded-lg font-medium border border-gray-300 h-8 px-3 text-sm mt-4">
+  Cancel
+</button>
 ```
 
 No ternaries, no `$attributes->class([...])` chains, no JavaScript, no build step. Works with Tailwind or any other CSS.
